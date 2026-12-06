@@ -97,6 +97,11 @@ describe('authentication', () => {
     ).toBe(200)
   })
 
+  it('tells on its login page how to log in, since the admin token is a file', async () => {
+    const s = start()
+    expect(await (await fetch(`${s.url}/login`)).text()).toContain('admin-token file')
+  })
+
   it('still needs X-Drop-Request with the cookie (CSRF)', async () => {
     const s = start()
     const cookie = await login(s)

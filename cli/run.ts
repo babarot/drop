@@ -31,7 +31,7 @@ const USAGE = `usage: drop <command> [flags]
 
   site create <path> [--name N] [--folder F] [--entry P]
                                    make a Site from an HTML file or a directory
-  site edit [<site>] <path> [--base N | --force] [--entry P]
+  site upload [<site>] <path> [--base N | --force] [--entry P]
                                    change a Site with a file (its entry) or a directory
   site view <site>                 show a Site
   site list [--folder F] [--query Q]
@@ -48,8 +48,9 @@ const USAGE = `usage: drop <command> [flags]
 
 Running drop on this machine (to try it without Cloudflare, or to develop it):
 
-  serve [--port N]                 run a local drop on 127.0.0.1 (default ${LOCAL_PORT}); the CLI here
-                                   uses it without auth login`
+  serve [--port N] [--no-open]     run a local drop on 127.0.0.1 (default ${LOCAL_PORT}) and log the
+                                   browser in to its admin app; the CLI here uses it without
+                                   auth login`
 
 const isLocal = (url: string) => {
   const u = new URL(url)
@@ -154,7 +155,7 @@ async function site(sub: string | undefined, args: string[], flags: Flags): Prom
         ...(flags.folder ? { folder: flags.folder } : {}),
         ...(flags.entry ? { entry: flags.entry } : {}),
       })
-    case 'edit': {
+    case 'upload': {
       const [siteRef, path] = args.length >= 2 ? [args[0], args[1]] : [undefined, args[0]]
       let base: number | undefined
       if (flags.base !== undefined) {
@@ -163,7 +164,7 @@ async function site(sub: string | undefined, args: string[], flags: Flags): Prom
       }
       if (base !== undefined && flags.force)
         throw new ConfigError('pass --base or --force, not both')
-      return cmd.siteEdit(ctx, siteRef, need(path, '<path>'), {
+      return cmd.siteUpload(ctx, siteRef, need(path, '<path>'), {
         ...(base !== undefined ? { base } : {}),
         ...(flags.force ? { force: true } : {}),
         ...(flags.entry ? { entry: flags.entry } : {}),
@@ -212,9 +213,12 @@ async function serve(flags: Flags): Promise<never> {
   // Loaded only here: it brings in the whole server and SQLite
   const { startServer } = await import('./serve')
   const server = startServer({ dataDir: dataDir(), port })
+  const login = `${server.url}/login?code=${server.auth.issueLoginCode()}`
   console.log(`drop: ${server.url}`)
-  console.log(`admin login: ${server.url}/login?code=${server.auth.issueLoginCode()}`)
+  console.log(`admin login: ${login}`)
   console.log(`data: ${dataDir()}`)
+  // The one-time URL logs this browser in to the admin app, so there is no token to type
+  if (!flags['no-open']) openInBrowser(login, (line) => console.error(line))
   process.on('SIGINT', () => {
     server.stop()
     process.exit(0)
@@ -233,6 +237,7 @@ const OPTIONS = {
   base: { type: 'string' },
   force: { type: 'boolean', default: false },
   port: { type: 'string' },
+  'no-open': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
 } as const
 

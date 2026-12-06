@@ -76,7 +76,7 @@ export async function siteCreate(
       entry,
       local.files,
     )
-    // The directory now belongs to the Site: site edit takes the Site and its base from here
+    // The directory now belongs to the Site: site upload takes the Site and its base from here
     writeMarker(local.path, { url: ctx.url, id: site.id, version: site.version })
   }
   ctx.say(`created ${site.sourceName} (version ${site.version})`)
@@ -89,7 +89,7 @@ const isHtml = (path: string) => /\.html?$/i.test(path)
 // Change a Site with a file (its Entry) or a directory (the whole tree). base is the Version the
 // change was made on (ADR-018): --base, else the directory's marker. --force sends the latest
 // instead, overwriting whatever was saved since
-export async function siteEdit(
+export async function siteUpload(
   ctx: Context,
   siteRef: string | undefined,
   path: string,
@@ -103,7 +103,7 @@ export async function siteEdit(
     throw new Error(`${path} came from ${marker.url}, not ${ctx.url}; pass --url ${marker.url}`)
   }
   const ref = siteRef ?? marker?.id
-  if (!ref) throw new Error('name the site, or edit a directory made by site download')
+  if (!ref) throw new Error('name the site, or upload a directory made by site download')
   const site = await resolveSite(ctx, ref)
   if (marker && marker.id !== site.id) {
     throw new Error(`${path} belongs to another site (${marker.id})`)
@@ -154,7 +154,7 @@ export async function siteList(
   return sites
 }
 
-// Fetch the current Version's files into dir and leave the marker, so site edit can send the
+// Fetch the current Version's files into dir and leave the marker, so site upload can send the
 // directory back with this Version as base
 export async function siteDownload(
   ctx: Context,

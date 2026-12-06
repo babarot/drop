@@ -19,7 +19,7 @@ import { isJunk } from '../shared/files'
 import type { UploadFile } from '../shared/upload'
 
 // The marker in a directory made by site download or site create: the Site it belongs to and the
-// Version its files were based on, which site edit sends as base (ADR-018). It is hidden, so it is
+// Version its files were based on, which site upload sends as base (ADR-018). It is hidden, so it is
 // never sent
 export const MARKER = '.drop-site.json'
 

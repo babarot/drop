@@ -43,7 +43,7 @@ export DROP_DATA_DIR="$work/data"
 
 pnpm build > "$work/build.log" 2>&1 || { cat "$work/build.log" >&2; exit 1; }
 
-bun cli/main.ts serve --port "$port" > "$work/serve.log" 2>&1 &
+bun cli/main.ts serve --port "$port" --no-open > "$work/serve.log" 2>&1 &
 serve_pid=$!
 until grep -q '^admin login:' "$work/serve.log"; do
   if ! kill -0 "$serve_pid" 2>/dev/null; then

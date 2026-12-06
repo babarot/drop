@@ -93,16 +93,21 @@ export function safeNext(next: unknown): string {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)
 
-const LOGIN_PAGE = (message: string, next = '/sites') => `<!doctype html>
+// What the login page says under the form with drop serve, where the admin token is a file the user
+// never chose
+const SERVE_HINT =
+  'drop serve printed a one-time admin login URL in its terminal: open it to log in. Or enter the token in the admin-token file of its data directory.'
+
+const LOGIN_PAGE = (message: string, next = '/sites', hint = '') => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>drop</title>
 <style>body{font:15px/1.6 system-ui,sans-serif;max-width:360px;margin:15vh auto;padding:0 16px}
 input,button{font:inherit;width:100%;box-sizing:border-box;padding:8px;margin-top:8px}
-p{color:#b00}</style></head><body>
+p{color:#b00}small{display:block;margin-top:16px;color:#666}</style></head><body>
 <form method="post" action="/login"><input type="hidden" name="next" value="${escapeHtml(next)}">
 <label for="token">Admin token</label>
 <input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
-<button type="submit">Log in</button></form>${message === '' ? '' : `<p>${message}</p>`}
+<button type="submit">Log in</button></form>${message === '' ? '' : `<p>${message}</p>`}${hint === '' ? '' : `<small>${hint}</small>`}
 </body></html>`
 
 function page(c: DropContext, html: string, status: 200 | 401 | 403 | 503) {
@@ -127,6 +132,7 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
     secrets.adminToken.length >= MIN_TOKEN_LENGTH &&
     secrets.sessionSecret.length >= MIN_TOKEN_LENGTH
   const codes = new Map<string, number>()
+  const hint = opts.loginCodes ? SERVE_HINT : ''
 
   const session = (c: DropContext) =>
     configured ? verifySession(secrets.sessionSecret, getCookie(c, SESSION_COOKIE)) : null
@@ -171,9 +177,9 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
         const until = codes.get(code)
         codes.delete(code)
         if (until !== undefined && until >= Date.now()) return startSession(c, next)
-        return page(c, LOGIN_PAGE('This login URL cannot be used', next), 403)
+        return page(c, LOGIN_PAGE('This login URL cannot be used', next, hint), 403)
       }
-      return page(c, LOGIN_PAGE('', next), 200)
+      return page(c, LOGIN_PAGE('', next, hint), 200)
     },
     async loginSubmit(c) {
       if (!configured) return page(c, LOGIN_PAGE('The admin token is not configured'), 503)
@@ -182,7 +188,7 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
       const token = form?.get('token')
       const next = safeNext(form?.get('next'))
       if (typeof token !== 'string' || !sameText(token, secrets.adminToken)) {
-        return page(c, LOGIN_PAGE('Wrong token', next), 401)
+        return page(c, LOGIN_PAGE('Wrong token', next, hint), 401)
       }
       return startSession(c, next)
     },

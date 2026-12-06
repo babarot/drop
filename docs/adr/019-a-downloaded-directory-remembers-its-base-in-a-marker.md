@@ -19,7 +19,7 @@ no per-Site state.
 
 - `drop site download` and `drop site create` from a directory write a marker into the directory,
   `.drop-site.json`, holding the drop's URL, the Site's id and the Version the files are based on
-  ([cli/local.ts](../../cli/local.ts)). `drop site edit` of that directory takes the Site and its
+  ([cli/local.ts](../../cli/local.ts)). `drop site upload` of that directory takes the Site and its
   `base` from the marker, and rewrites the marker with the new Version after the edit succeeds.
 - The marker is the only thing that ties a directory to a Site. It is a file the user holds next
   to the files it describes; the CLI's own configuration keeps no per-Site state. Nothing reads or
@@ -29,7 +29,7 @@ no per-Site state.
   Version in the marker next to files that were not based on it.
 - Hidden files (a path segment starting with a dot) are never sent, so the marker never becomes
   part of a Site, and neither do `.git` or editor files.
-- An edit with a single file has no marker and needs `--base`. `--force` sends the latest Version
+- An upload of a single file has no marker and needs `--base`. `--force` sends the latest Version
   as `base`, only on the user's request.
 
 This replaces, in ADR-011's Decision, "and keeps no per-Site state": the CLI keeps none of its own,

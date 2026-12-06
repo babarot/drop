@@ -89,7 +89,7 @@ describe('site commands', () => {
     expect(readMarker(dir)?.version).toBe(1)
 
     writeFileSync(join(dir, 'index.html'), '<title>v2</title>')
-    const edited = await cmd.siteEdit(ctx, undefined, dir, {})
+    const edited = await cmd.siteUpload(ctx, undefined, dir, {})
     expect(edited.version).toBe(2)
     expect(edited.title).toBe('v2')
     // The marker follows, so the next edit is based on the new version
@@ -105,11 +105,11 @@ describe('site commands', () => {
     const theirs = join(tmp('drop-cli-theirs-'), 'theirs')
     await cmd.siteDownload(ctx, created.id, theirs)
     writeFileSync(join(theirs, 'index.html'), 'theirs')
-    await cmd.siteEdit(ctx, undefined, theirs, {})
+    await cmd.siteUpload(ctx, undefined, theirs, {})
 
     writeFileSync(join(mine, 'index.html'), 'mine')
-    await expect(cmd.siteEdit(ctx, undefined, mine, {})).rejects.toBeInstanceOf(StaleBaseError)
-    const forced = await cmd.siteEdit(ctx, undefined, mine, { force: true })
+    await expect(cmd.siteUpload(ctx, undefined, mine, {})).rejects.toBeInstanceOf(StaleBaseError)
+    const forced = await cmd.siteUpload(ctx, undefined, mine, { force: true })
     expect(forced.version).toBe(3)
   })
 
@@ -118,8 +118,8 @@ describe('site commands', () => {
     const created = await cmd.siteCreate(ctx, siteDir({ 'index.html': 'v1' }), {})
     const file = join(tmp('drop-cli-one-'), 'index.html')
     writeFileSync(file, '<title>new entry</title>')
-    await expect(cmd.siteEdit(ctx, created.id, file, {})).rejects.toThrow(/no base version/)
-    const edited = await cmd.siteEdit(ctx, created.id, file, { base: 1 })
+    await expect(cmd.siteUpload(ctx, created.id, file, {})).rejects.toThrow(/no base version/)
+    const edited = await cmd.siteUpload(ctx, created.id, file, { base: 1 })
     expect(edited.title).toBe('new entry')
   })
 
@@ -157,7 +157,7 @@ describe('site commands', () => {
     const dir = siteDir({ 'index.html': 'v1' })
     await cmd.siteCreate(ctx, dir, {})
     const elsewhere = { ...ctx, url: 'http://127.0.0.1:1' }
-    await expect(cmd.siteEdit(elsewhere, undefined, dir, {})).rejects.toThrow(/came from/)
+    await expect(cmd.siteUpload(elsewhere, undefined, dir, {})).rejects.toThrow(/came from/)
   })
 
   it('downloads into a plain directory name only, and never through a symlink', async () => {

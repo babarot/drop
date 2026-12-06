@@ -81,7 +81,10 @@ describe('browser login', () => {
     const url = start()
     const res = await fetch(`${url}/login`)
     expect(res.status).toBe(200)
-    expect(await res.text()).toContain('type="password"')
+    const html = await res.text()
+    expect(html).toContain('type="password"')
+    // The drop serve hint is only for drop serve
+    expect(html).not.toContain('admin-token file')
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'none'")
   })
 

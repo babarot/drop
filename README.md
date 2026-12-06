@@ -8,7 +8,7 @@ drop runs on Cloudflare (Workers, D1 and R2), so sites can be opened,
 published or shared on the web. Sites are put on it through its admin API. The
 admin app (`/sites`) is one client of it: drop files, a directory or a zip into
 the browser to create a site or a new version of one. The `drop` CLI is
-another: log in once, then create, download and edit sites from the terminal,
+another: log in once, then create, download and upload sites from the terminal,
 so an AI tool can publish what it made.
 
 ## Quick start
@@ -17,7 +17,7 @@ so an AI tool can publish what it made.
 drop auth login --url https://drop.example.com   # approve this CLI in the browser
 drop site create ./my-page                       # prints the site's URL
 drop site download my-page ./work                # edit the files in ./work, then
-drop site edit ./work
+drop site upload ./work
 ```
 
 To try drop without Cloudflare, `drop serve` runs the same drop on your
@@ -82,7 +82,7 @@ binary with `pnpm build:cli` (written to `dist/drop`).
 | `drop auth login [--url U] [--scopes read,write,publish]` | Log in from the browser: the admin app asks you to approve this CLI, and the CLI keeps its own token. |
 | `drop auth logout`, `drop auth status` | Forget the token, or show which drop and token commands use. |
 | `drop site create <path>` | Make a site from an HTML file or a directory, and print its URL. |
-| `drop site edit [<site>] <path> [--base N \| --force]` | Change a site with a file (its entry page) or a directory. |
+| `drop site upload [<site>] <path> [--base N \| --force]` | Change a site with a file (its entry page) or a directory. |
 | `drop site view <site>`, `drop site list` | Show a site, or list them (`--folder`, `--query`). |
 | `drop site download <site> [<dir>]` | Fetch a site's files and the version they come from. |
 | `drop site move <site> <folder>` | Put a site in a folder (`unfiled` to take it out). |
@@ -95,10 +95,10 @@ takes `--url` (else `DROP_URL`, else the drop you logged in to last, else
 `drop serve` on this machine) and `--json`, which prints the API's response.
 `DROP_TOKEN` overrides the stored token.
 
-An edit names the version it was made on, and drop refuses it if someone saved
+An upload names the version it was made on, and drop refuses it if someone saved
 a newer one meanwhile. `drop site download` and `drop site create` (from a
 directory) leave a hidden `.drop-site.json` in the directory with the site and
-its version, and `drop site edit` reads it; for a single file, pass `--base N`. A download goes
+its version, and `drop site upload` reads it; for a single file, pass `--base N`. A download goes
 into a new or empty directory (by default one named after the site).
 `--force` overwrites the latest version instead. Hidden files are never sent.
 
@@ -115,7 +115,8 @@ for trying drop before setting up Cloudflare, for checking a change while
 developing it (`mise run preview`), or for using drop on one machine only. It
 is not part of using a hosted drop.
 
-It prints a one-time URL that logs the browser in to its admin app. The CLI on
+It opens a one-time URL that logs the browser in to its admin app (it prints
+it too; `--no-open` only prints it). The CLI on
 the same machine talks to it without `drop auth login`, with a token
 `drop serve` keeps for it.
 
