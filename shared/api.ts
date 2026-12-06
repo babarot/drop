@@ -230,6 +230,12 @@ export const ApproveRequest = z.object({
 })
 export type ApproveRequest = z.input<typeof ApproveRequest>
 
+// The short code the approval page and the client both show, so the admin can tell their own
+// client's login from someone else's link: the first 8 hex digits of the challenge, as XXXX-XXXX.
+// Derived from the challenge, a link cannot show a code that does not belong to it
+export const matchCode = (challenge: string): string =>
+  `${challenge.slice(0, 4)}-${challenge.slice(4, 8)}`.toUpperCase()
+
 // Where the browser goes next: the client's loopback callback with a one-time code
 export const ApproveResponse = z.object({ redirect: z.string() })
 export type ApproveResponse = z.infer<typeof ApproveResponse>

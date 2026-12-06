@@ -43,7 +43,8 @@ one and get the admin to approve it from a link; the attacker's polling then rec
 
 - The client waits on `127.0.0.1` and makes a verifier; the approval page in the admin app shows
   the client's name, its scopes and a short code the client also prints, so the admin can tell
-  their own client from someone else's link.
+  their own client from someone else's link. The code is derived from the challenge, so a link
+  cannot show a code of its choosing.
 - Approving needs the browser session and the CSRF header. It stores a one-time code bound to the
   SHA-256 of the verifier, with a short expiry, and sends the browser to
   `http://127.0.0.1:<port>/callback`. The server builds that address; a client cannot name another
@@ -69,6 +70,11 @@ where the CLI prints a one-time URL for remote instances too".
   can do that cannot be taken back.
 
 ## Consequences
+
+- `publish` decides which Sites anyone can read; it does not guard what a published Site contains.
+  A token with `write` can change a published Site's files, and with `read` it could copy a private
+  Site's files into one. This is accepted: changing a published page is the main thing a client is
+  for, and requiring `publish` for it would give every such client `publish` anyway.
 
 - A new admin API route must declare a scope or `sessionOnly`; a route that hands out a View token
   must not be reachable with `read` alone.

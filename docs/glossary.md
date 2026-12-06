@@ -35,12 +35,12 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 | Admin token | 管理者のトークン | The admin's credential (at least 32 characters). Entered only at /login, where it turns into a signed cookie with an expiry; it is never accepted as a Bearer token (ADR-017) | `tokenAuth` (`src/backend/token-auth.ts`), `DROP_ADMIN_TOKEN` |
 | Client token | クライアントトークン | The credential of one client (the CLI on one machine, an MCP server), sent as a Bearer token. It has a name and Scopes and is revoked on its own from the admin app (ADR-017) | `tokens` table, `TokenMeta`, `createToken` (`src/lib/client-tokens.ts`) |
 | Scope | スコープ | What a Client token may do: `read`, `write`, `publish`, `delete`. A browser session may do everything | `Scope`, `SCOPES` (`shared/api.ts`), `need`, `sessionOnly` (`src/middleware/scope.ts`) |
-| Browser login | ブラウザでのログイン | How a client gets its Client token: the admin approves it in the admin app, and the client trades the one-time code for the token on 127.0.0.1 (ADR-017) | `/api/auth/approve`, `/api/auth/token`, `auth_codes` table |
+| Browser login | ブラウザでのログイン | How a client gets its Client token: the client waits on 127.0.0.1, the admin approves it in the admin app, the browser brings a one-time code back to the client, and the client trades the code for the token at /api/auth/token (ADR-017) | `/api/auth/approve`, `/api/auth/token`, `auth_codes` table |
 | Visitor | 訪問者 | Any viewer other than the Admin | (no type) |
 | Published / Private | 公開 / 非公開 | The visibility of a Site. A private Site returns the same 404 as a nonexistent Site | `published` |
 | View token | ビュートークン | A short-lived HMAC credential that lets someone read a private Site. It has two scopes: view (Preview and Share link; signs `{siteId}.{exp}`) and history (History preview; signs `history:{siteId}.{exp}`). A token of the other scope is invalid (docs/adr/002-view-token.md) | `createViewToken`, `verifyViewToken`, `TokenScope`, `?token=` |
-| Preview | プレビュー | The use of a View token issued automatically for the iframe when the admin opens their own private Site. It expires with the admin's session | `adminSessionExpiry`, `apiSessionExpiry`, `createViewTokenUntil` |
-| History preview | 履歴プレビュー | The use that shows the file tree of a past Version in an iframe, to the admin only. Requires a history-scope View token even for a published Site. It expires with the admin's session | `/p/:id/h/:token/:version/*path`, `/api/sites/:id/history-base` |
+| Preview | プレビュー | The use of a View token issued automatically for the iframe when the admin opens their own private Site. It expires 12 hours after issue (on the public side, never past the admin's session). Only the browser session can get one (ADR-017) | `adminSessionExpiry`, `apiSessionExpiry`, `createViewTokenUntil` |
+| History preview | 履歴プレビュー | The use that shows the file tree of a past Version in an iframe, to the admin only. Requires a history-scope View token even for a published Site. It expires like a Preview | `/p/:id/h/:token/:version/*path`, `/api/sites/:id/history-base` |
 | Share link | 共有リンク | A URL with a View token, to give to someone else (TTL 10 minutes) | menu key `share-link`, `SHARE_TTL_SECONDS`, UI label `copy share link` |
 
 ### Delivery
@@ -75,7 +75,7 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 - **Folder and Directory**: a Folder is the organizing shelf in the admin app; a Directory is the path hierarchy within a Site
 - **Backend and Worker**: the Worker is the program itself, running on Cloudflare Workers. The Backend is the bundle of parts handed to the shared code inside it, and the Workers backend is one of them
 - **Source name and Source**: the Source name is the name of what was dropped; the Source is the text view of the body
-- **Preview and Share link**: both are View tokens. They differ only in use and expiry (a Preview lasts until the admin's session ends, a Share link 10 minutes from issue)
+- **Preview and Share link**: both are View tokens. They differ only in use and expiry (a Preview lasts up to 12 hours, a Share link 10 minutes from issue)
 
 ## Words not to use
 

@@ -1,7 +1,7 @@
 // Client tokens and the one-time codes of the browser login (ADR-017). Only SHA-256 hashes of
 // tokens and codes are stored, so a copy of the database gives no way in.
 
-import { and, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lt } from 'drizzle-orm'
 import { SCOPES, type Scope, type TokenMeta } from '../../shared/api'
 import type { Backend, DropContext, Principal } from '../backend/types'
 import { authCodes, type TokenRow, tokens } from '../db/schema'
@@ -98,6 +98,8 @@ export async function createAuthCode(
   init: { challenge: string; name: string; scopes: Scope[] },
 ): Promise<string> {
   const code = randomSecret()
+  // Codes past their expiry, used or not, are of no use: clear them here so the table stays small
+  await backend.db.orm.delete(authCodes).where(lt(authCodes.expiresAt, new Date().toISOString()))
   await backend.db.orm.insert(authCodes).values({
     codeHash: await hashSecret(code),
     challenge: init.challenge,

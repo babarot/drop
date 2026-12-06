@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { SCOPES, type Scope } from '../../../shared/api'
+import { matchCode, SCOPES, type Scope } from '../../../shared/api'
 import { client } from '../api'
 
 // The approval page of a client's browser login (ADR-017). The client (drop auth login) waits on
-// 127.0.0.1:port and opens /sites/authorize?port=&challenge=&name=&scopes=&match=. The admin checks
-// that the name, the scopes and the match code are those their own terminal shows, then approves.
+// 127.0.0.1:port and opens /sites/authorize?port=&challenge=&name=&scopes=. The admin checks that
+// the name, the scopes and the match code (matchCode in shared/api.ts) are those their own terminal
+// shows, then approves.
 // The server builds the loopback address from the port, so a link from someone else cannot send
 // the code anywhere but this machine
 
@@ -20,7 +21,6 @@ interface Request {
   challenge: string
   name: string
   scopes: Scope[]
-  match: string
 }
 
 function readRequest(search: string): Request | null {
@@ -30,11 +30,9 @@ function readRequest(search: string): Request | null {
   const name = (p.get('name') ?? '').trim()
   const asked = (p.get('scopes') ?? '').split(/[ ,]/)
   const scopes = SCOPES.filter((s) => asked.includes(s))
-  const match = p.get('match') ?? ''
   if (!Number.isInteger(port) || port < 1024 || port > 65535) return null
   if (!/^[0-9a-f]{64}$/.test(challenge) || name === '' || scopes.length === 0) return null
-  if (!/^[A-Z0-9-]{4,12}$/.test(match)) return null
-  return { port, challenge, name, scopes, match }
+  return { port, challenge, name, scopes }
 }
 
 export function AuthorizePage() {
@@ -95,7 +93,7 @@ export function AuthorizePage() {
       <h1>Allow {request.name} to use drop?</h1>
       <p>
         Approve only if your terminal shows this code:{' '}
-        <code className="match">{request.match}</code>
+        <code className="match">{matchCode(request.challenge)}</code>
       </p>
       <p>It will be able to:</p>
       <ul>
