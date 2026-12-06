@@ -24,5 +24,15 @@ export interface UploadItem {
   target?: SiteMeta
 }
 
+// The toast at the bottom of the admin app
+export interface ToastState {
+  message: string
+  undoSiteId?: string
+  // Target of the "publish and copy URL" action after a single successful upload
+  publishSite?: SiteMeta
+  // Generic undo, e.g. for Folder moves (separate from the restore-based undoSiteId)
+  undo?: () => Promise<void>
+}
+
 // Folder bar selection (null = all)
 export type FolderSelection = string | 'unfiled' | null
