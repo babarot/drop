@@ -1,13 +1,17 @@
 name = "drop"
 main = "src/index.ts"
 compatibility_date = "2026-08-01"
+# fetch() reaches only the public Internet. The OAuth library needs it to fetch client metadata
+# documents (CIMD) without being turned against internal addresses (ADR-022)
+compatibility_flags = ["global_fetch_strictly_public"]
 # No domain here: wrangler.toml is the neutral config used by local development and tests. A
 # deployment gets its domain, D1 id and admin authentication from scripts/deploy-config.ts (ADR-005)
 
 [assets]
 directory = "app/dist"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/p/*", "/sites", "/sites/*", "/", "/llms.txt", "/login", "/logout", "!/sites/assets/*"]
+# The Worker decides by host what is served, assets included (src/index.ts, ADR-022)
+run_worker_first = true
 
 # Import .md files as strings so the worker can serve docs/theming.md as /llms.txt
 [[rules]]
@@ -32,6 +36,12 @@ database_id = "00000000-0000-4000-8000-000000000000"
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "drop-files"
+
+# Where the MCP server's OAuth library keeps grants and tokens. Placeholder for local development
+# and tests; a deployment with an MCP host sets OAUTH_KV_ID, and one without drops the binding
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "00000000000000000000000000000000"
 
 [vars]
 # Admin authentication is Cloudflare Access: a deployment sets ACCESS_TEAM_DOMAIN and ACCESS_AUD

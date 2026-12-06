@@ -8,6 +8,7 @@ import { type DropEnv, readBlob } from '../../backend/types'
 import { sites, type VersionRow, versionFiles, versions } from '../../db/schema'
 import { decodeFilePath } from '../../lib/delivery'
 import { findFile, listFiles } from '../../lib/files'
+import { writeArchive } from '../../lib/tar'
 import { commitVersion, RestoreSourceGoneError } from '../../lib/versions'
 import { need } from '../../middleware/scope'
 import { parseVersion, readBody, toFileMetas, toMeta, toNewFile } from './helpers'
@@ -86,6 +87,30 @@ versionRoutes.get('/sites/:id/versions/:version/files/*', need('read'), async (c
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Cache-Control', 'no-store')
   return c.body(obj.body)
+})
+
+// All the files of a version as a gzipped tar (src/lib/tar.ts), for the MCP server's one-time
+// download URLs. One query lists the files and each is read from the Object store, so the number of
+// database queries does not grow with the files (Workers Free allows few per request). Like the
+// single-file route above it never renders
+versionRoutes.get('/sites/:id/versions/:version/archive', need('read'), async (c) => {
+  const id = c.req.param('id')
+  const vn = parseVersion(c.req.param('version'))
+  if (vn === null) return c.json({ error: 'invalid version' }, 400)
+  const files = await listFiles(c.var.backend, id, vn)
+  if (files.length === 0) return c.json({ error: 'not found' }, 404)
+  const keys = new Map(files.map((f) => [f.path, f.objectKey]))
+  const body = writeArchive([...keys.keys()], async (path) => {
+    const obj = await readBlob(c.var.backend.blobs, keys.get(path) as string)
+    if (!obj) throw new Error(`${path} is missing from the object store`)
+    return new Uint8Array(await obj.arrayBuffer())
+  })
+  c.header('Content-Type', 'application/gzip')
+  c.header('Content-Disposition', 'attachment')
+  c.header('Content-Security-Policy', 'sandbox')
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('Cache-Control', 'no-store')
+  return c.body(body)
 })
 
 // Copy the content of the given version (by default the one before the latest) and add it as a

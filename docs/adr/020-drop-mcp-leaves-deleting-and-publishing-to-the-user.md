@@ -2,9 +2,9 @@
 
 ## Status
 
-Deprecated
+Superseded by ADR-022
 
-The stdio MCP server was removed with the CLI (ADR-021).
+The stdio MCP server was removed with the CLI (ADR-021). Its rule that an AI client cannot delete, publish or share carries over to the remote MCP server.
 
 ## Context
 

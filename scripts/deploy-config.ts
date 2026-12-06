@@ -7,6 +7,8 @@
 // Required: DROP_DOMAIN, D1_DATABASE_ID, ACCESS_TEAM_DOMAIN, ACCESS_AUD (the Cloudflare Access
 // application that protects the admin, ADR-021)
 // Optional: WORKER_NAME, D1_DATABASE_NAME, R2_BUCKET (default to the names in wrangler.toml)
+// The remote MCP server (ADR-022), optional as a whole: MCP_HOST, and with it OAUTH_KV_ID and
+// ACCESS_MCP_AUD; MCP_REDIRECT_ALLOWLIST is optional
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,12 +17,15 @@ import { fileURLToPath } from 'node:url'
 type Config = Record<string, unknown> & {
   d1_databases?: Record<string, unknown>[]
   r2_buckets?: Record<string, unknown>[]
+  kv_namespaces?: Record<string, unknown>[]
+  routes?: { pattern: string; custom_domain: boolean }[]
   vars?: Record<string, string>
 }
 
 export class DeployConfigError extends Error {}
 
 const D1_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const KV_ID = /^[0-9a-f]{32}$/
 const DOMAIN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/
 const TEAM_DOMAIN = /^[a-z0-9-]+\.cloudflareaccess\.com$/
 
@@ -44,6 +49,32 @@ export function deployConfig(base: Config, env: Record<string, string | undefine
   }
   const audience = need('ACCESS_AUD')
 
+  // The MCP host, when there is one: its own custom domain, the OAuth KV and its Access application
+  const mcpHost = env.MCP_HOST?.trim().toLowerCase() ?? ''
+  const vars: Record<string, string> = {
+    ...base.vars,
+    ACCESS_TEAM_DOMAIN: teamDomain,
+    ACCESS_AUD: audience,
+    DROP_ORIGIN: `https://${domain}`,
+  }
+  const routes = [{ pattern: domain, custom_domain: true }]
+  let kv: Record<string, unknown>[] = []
+  if (mcpHost !== '') {
+    if (!DOMAIN.test(mcpHost))
+      throw new DeployConfigError(`MCP_HOST is not a host name: ${mcpHost}`)
+    if (mcpHost === domain) throw new DeployConfigError('MCP_HOST must differ from DROP_DOMAIN')
+    const kvId = need('OAUTH_KV_ID').toLowerCase()
+    if (!KV_ID.test(kvId)) throw new DeployConfigError('OAUTH_KV_ID is not a KV namespace id')
+    const oauthKv = base.kv_namespaces?.find((k) => k.binding === 'OAUTH_KV')
+    if (!oauthKv) throw new DeployConfigError('wrangler.toml has no OAUTH_KV namespace')
+    kv = [{ ...oauthKv, id: kvId }]
+    routes.push({ pattern: mcpHost, custom_domain: true })
+    vars.MCP_HOST = mcpHost
+    vars.ACCESS_MCP_AUD = need('ACCESS_MCP_AUD')
+    const extra = env.MCP_REDIRECT_ALLOWLIST?.trim()
+    if (extra) vars.MCP_REDIRECT_ALLOWLIST = extra
+  }
+
   const [database, ...otherDatabases] = base.d1_databases ?? []
   const [bucket, ...otherBuckets] = base.r2_buckets ?? []
   if (!database || !bucket)
@@ -52,7 +83,7 @@ export function deployConfig(base: Config, env: Record<string, string | undefine
   return {
     ...base,
     name: env.WORKER_NAME?.trim() || base.name,
-    routes: [{ pattern: domain, custom_domain: true }],
+    routes,
     d1_databases: [
       {
         ...database,
@@ -65,7 +96,9 @@ export function deployConfig(base: Config, env: Record<string, string | undefine
       { ...bucket, bucket_name: env.R2_BUCKET?.trim() || bucket.bucket_name },
       ...otherBuckets,
     ],
-    vars: { ...base.vars, ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: audience },
+    // Without an MCP host the OAuth KV is not bound, and the MCP server stays off
+    kv_namespaces: [...(base.kv_namespaces ?? []).filter((k) => k.binding !== 'OAUTH_KV'), ...kv],
+    vars,
   }
 }
 

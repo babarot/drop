@@ -47,6 +47,41 @@ describe('deploy config', () => {
     expect(config.r2_buckets?.[0]?.bucket_name).toBe('my-files')
   })
 
+  it('adds the MCP host, its KV and its Access audience only when MCP_HOST is set', () => {
+    const without = deployConfig(base, env)
+    expect(without.kv_namespaces ?? []).toEqual([])
+    expect(without.vars?.MCP_HOST).toBeUndefined()
+    expect(without.vars?.DROP_ORIGIN).toBe('https://drop.example.dev')
+
+    const kvId = 'a'.repeat(32)
+    const config = deployConfig(base, {
+      ...env,
+      MCP_HOST: 'mcp.drop.example.dev',
+      OAUTH_KV_ID: kvId,
+      ACCESS_MCP_AUD: 'mcp-aud',
+    })
+    expect(config.routes).toEqual([
+      { pattern: 'drop.example.dev', custom_domain: true },
+      { pattern: 'mcp.drop.example.dev', custom_domain: true },
+    ])
+    expect(config.kv_namespaces).toEqual([{ binding: 'OAUTH_KV', id: kvId }])
+    expect(config.vars).toMatchObject({
+      MCP_HOST: 'mcp.drop.example.dev',
+      ACCESS_MCP_AUD: 'mcp-aud',
+    })
+
+    for (const bad of [
+      { MCP_HOST: 'mcp.drop.example.dev', ACCESS_MCP_AUD: 'mcp-aud' },
+      { MCP_HOST: 'mcp.drop.example.dev', OAUTH_KV_ID: kvId },
+      { MCP_HOST: 'mcp.drop.example.dev', OAUTH_KV_ID: 'kv', ACCESS_MCP_AUD: 'mcp-aud' },
+      { MCP_HOST: 'drop.example.dev', OAUTH_KV_ID: kvId, ACCESS_MCP_AUD: 'mcp-aud' },
+    ]) {
+      expect(() => deployConfig(base, { ...env, ...bad }), JSON.stringify(bad)).toThrow(
+        DeployConfigError,
+      )
+    }
+  })
+
   it('refuses to build a config that would deploy with placeholders', () => {
     for (const bad of [
       { ...env, DROP_DOMAIN: '' },

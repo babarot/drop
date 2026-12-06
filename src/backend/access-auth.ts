@@ -11,7 +11,7 @@
 // Without a valid team domain and audience, nobody is the admin (fail closed).
 
 import { getCookie } from 'hono/cookie'
-import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from 'jose'
+import { createRemoteJWKSet, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose'
 import type { AuthProvider, DropContext } from './types'
 
 // The keys that sign a team's Access tokens. Tests pass local keys instead
@@ -35,12 +35,12 @@ export interface AccessConfig {
   audience: string
 }
 
-// The token's expiry (Unix seconds) if it is a valid Access token of this application, else null
-export async function verifyAccessToken(
+// The claims of a valid Access token of this application, else null
+export async function verifyAccessClaims(
   token: string,
   config: AccessConfig,
   keys: AccessKeys = remoteAccessKeys,
-): Promise<number | null> {
+): Promise<JWTPayload | null> {
   if (!TEAM_DOMAIN.test(config.teamDomain) || config.audience === '') return null
   try {
     const { payload } = await jwtVerify(token, keys(config.teamDomain), {
@@ -48,10 +48,20 @@ export async function verifyAccessToken(
       audience: config.audience,
       algorithms: ['RS256'],
     })
-    return typeof payload.exp === 'number' ? payload.exp : null
+    return payload
   } catch {
     return null
   }
+}
+
+// The token's expiry (Unix seconds) if it is a valid Access token of this application, else null
+export async function verifyAccessToken(
+  token: string,
+  config: AccessConfig,
+  keys: AccessKeys = remoteAccessKeys,
+): Promise<number | null> {
+  const payload = await verifyAccessClaims(token, config, keys)
+  return typeof payload?.exp === 'number' ? payload.exp : null
 }
 
 // Nobody is the admin. Used when Access is not configured

@@ -24,6 +24,16 @@ export interface Env {
   ACCESS_AUD?: string
   PREVIEW_SECRET: string
   ENVIRONMENT?: string
+  // The remote MCP server (ADR-022). Without all of these the MCP host is not served
+  // The MCP server's own host name, and the admin app's origin (https://<domain>) for Site URLs
+  MCP_HOST?: string
+  DROP_ORIGIN?: string
+  // The Access application on the MCP host's /authorize
+  ACCESS_MCP_AUD?: string
+  // Where the OAuth library keeps grants and tokens
+  OAUTH_KV?: KVNamespace
+  // Redirect URIs allowed besides loopback addresses, comma separated (claude.ai's callback, say)
+  MCP_REDIRECT_ALLOWLIST?: string
 }
 
 // Accept a structural type with only the needed waitUntil, to absorb the type difference between

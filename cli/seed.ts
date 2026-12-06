@@ -4,12 +4,10 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { Hono } from 'hono'
-import { createClient } from '../shared/client'
 import { isJunk, pickEntry } from '../shared/files'
 import { sendTree, type UploadFile } from '../shared/upload'
-import { app } from '../src/app'
-import type { Backend, DropEnv } from '../src/backend/types'
+import type { Backend } from '../src/backend/types'
+import { inProcessClient } from '../src/lib/in-process-client'
 import { developmentAuth } from '../src/middleware/admin'
 
 const isHtml = (path: string) => /\.html?$/i.test(path)
@@ -37,26 +35,7 @@ export async function seedSites(
   dir: string,
   warn: (line: string) => void,
 ): Promise<number> {
-  // An app of its own that is always the admin. It is never served: only this function calls it
-  const admin = new Hono<DropEnv>()
-  admin.use('*', async (c, next) => {
-    c.set('backend', { ...backend, auth: developmentAuth })
-    await next()
-  })
-  admin.route('/', app)
-  const client = createClient({
-    baseUrl: 'http://127.0.0.1',
-    // The API requires Content-Length on uploads, which a real fetch adds and app.request does not
-    fetch: (async (input: string | URL | Request, init?: RequestInit) => {
-      const req =
-        input instanceof Request ? new Request(input, init) : new Request(String(input), init)
-      if (req.body === null) return admin.request(req)
-      const body = await req.arrayBuffer()
-      const headers = new Headers(req.headers)
-      headers.set('Content-Length', String(body.byteLength))
-      return admin.request(new Request(req.url, { method: req.method, headers, body }))
-    }) as typeof fetch,
-  })
+  const client = inProcessClient(backend, developmentAuth)
 
   let created = 0
   for (const name of readdirSync(dir).sort()) {

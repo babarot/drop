@@ -212,3 +212,20 @@ describe('seeding', () => {
     expect(sites.map((x) => x.sourceName).sort()).toEqual(['deck', 'note'])
   })
 })
+
+describe('archives from the system tar', () => {
+  it('reads what tar -czf writes on this machine, non-ASCII names included', async () => {
+    const { readArchive } = await import('../../src/lib/tar')
+    const dir = mkdtempSync(join(tmpdir(), 'drop-tar-'))
+    mkdirSync(join(dir, 'img'))
+    writeFileSync(join(dir, 'index.html'), '<title>t</title>')
+    writeFileSync(join(dir, 'img', '日本語の図.html'), 'ja')
+    const proc = Bun.spawnSync(['tar', '-C', dir, '-czf', '-', '.'])
+    expect(proc.exitCode).toBe(0)
+    const files = await readArchive(new Uint8Array(proc.stdout), { files: 10, totalBytes: 1 << 20 })
+    const paths = files
+      .map((f) => f.path)
+      .filter((p) => !p.split('/').some((s) => s.startsWith('.')))
+    expect(paths.sort()).toEqual(['img/日本語の図.html', 'index.html'])
+  })
+})

@@ -40,8 +40,8 @@ app.get('/llms.txt', (c) => {
 // The root goes to the admin UI
 app.get('/', (c) => c.redirect('/sites'))
 
-// Admin SPA: assets are served asset-first (they hold no data; the data is behind /api), and only
-// SPA routes fall back to index.html through the Worker.
+// Admin SPA: src/index.ts hands the admin host's other paths to the static assets (they hold no
+// data; the data is behind /api), and only SPA routes fall back to index.html here.
 // COOP blocks renavigation through the window handle from a popup that escaped the sandbox
 // (see shared/security.ts)
 async function serveAppShell(c: DropContext): Promise<Response> {

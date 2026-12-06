@@ -85,6 +85,10 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET }}
           ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
           ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+          MCP_HOST: ${{ vars.MCP_HOST }}
+          OAUTH_KV_ID: ${{ vars.OAUTH_KV_ID }}
+          ACCESS_MCP_AUD: ${{ vars.ACCESS_MCP_AUD }}
+          MCP_REDIRECT_ALLOWLIST: ${{ vars.MCP_REDIRECT_ALLOWLIST }}
       # Apply any new migrations to the production D1 automatically. Idempotent.
       # Only additive migrations may ship in a single push (split breaking changes into
       # expand -> deploy -> contract)

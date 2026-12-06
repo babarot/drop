@@ -213,6 +213,13 @@ export function createClient(opts: ClientOptions = {}) {
       return (await request(fileUrl(id, version, path))).text()
     },
 
+    // All the files of a version as a gzipped tar
+    async readVersionArchive(id: string, version: number): Promise<ReadableStream<Uint8Array>> {
+      const res = await request(`/sites/${id}/versions/${version}/archive`)
+      if (!res.body) throw new ApiError('the archive has no body', res.status)
+      return res.body
+    },
+
     async readFileBytes(id: string, version: number, path: string): Promise<Uint8Array> {
       return new Uint8Array(await (await request(fileUrl(id, version, path))).arrayBuffer())
     },

@@ -19,7 +19,7 @@ export default defineConfig(async () => {
     test: {
       setupFiles: ['./test/apply-migrations.ts'],
       // test/cli runs only on Bun (vitest.bun.config.ts)
-      include: ['test/*.test.ts'],
+      include: ['test/*.test.ts', 'test/mcp/*.test.ts'],
     },
   }
 })

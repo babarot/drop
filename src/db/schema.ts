@@ -73,3 +73,28 @@ export type SiteRow = typeof sites.$inferSelect
 export type VersionRow = typeof versions.$inferSelect
 export type VersionFileRow = typeof versionFiles.$inferSelect
 export type FolderRow = typeof folders.$inferSelect
+
+// One-time URLs of the MCP server (migrations/0004_mcp.sql). Only the SHA-256 of a token is stored
+export const transferTickets = sqliteTable(
+  'transfer_tickets',
+  {
+    idHash: text('id_hash').primaryKey(),
+    kind: text('kind', { enum: ['create', 'upload', 'download'] }).notNull(),
+    siteId: text('site_id'),
+    version: integer('version'),
+    sourceName: text('source_name'),
+    folderId: text('folder_id'),
+    createdAt: text('created_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    usedAt: text('used_at'),
+  },
+  (t) => [index('transfer_tickets_expires_at').on(t.expiresAt)],
+)
+
+// MCP clients a signed-in person has authorized
+export const mcpClients = sqliteTable('mcp_clients', {
+  clientId: text('client_id').primaryKey(),
+  authorizedAt: text('authorized_at').notNull(),
+})
+
+export type TransferTicketRow = typeof transferTickets.$inferSelect
