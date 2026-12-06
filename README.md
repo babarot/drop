@@ -70,13 +70,16 @@ after `pnpm deploy:config`).
 
 ## MCP
 
-drop's MCP server runs on a host of its own, in the same Worker (ADR-022). Its
-tools create, upload, get, list, download and move sites. It has no tool that
-deletes a site, publishes it or makes it private, or issues a share link: those
-are left to you, in the admin app. Apart from one HTML page, which a tool
-accepts as an argument, files are not sent through MCP: a tool returns a URL
-that works once, and the client sends a gzipped tar (or one HTML file) to it
-with curl, or fetches one from it.
+drop's MCP server runs on a host of its own, in the same Worker (ADR-022). An
+AI client connected to it can do everything the admin app can (ADR-023):
+search, create, change, download and restore sites, read and delete their
+files, organize folders, publish a site or make it private, issue share links,
+and delete sites. Deleting a site cannot be undone, and publishing or sharing
+lets others read it: the tools marked destructive are the ones a client should
+ask you about first, and whether it does is your client's setting. Apart from
+one HTML page or one text file, files are not sent through MCP: a tool returns
+a URL that works once, and the client sends a gzipped tar (or one HTML file) to
+it with curl, or fetches one from it.
 
 ### Setting it up
 

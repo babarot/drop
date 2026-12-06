@@ -121,6 +121,23 @@ export const SitePatch = z.object({
 })
 export type SitePatch = z.infer<typeof SitePatch>
 
+// POST /api/sites/move: put several Sites in a Folder (or take them out with null) in one update
+export const MAX_MOVE_SITES = 100
+export const SitesMove = z.object({
+  ids: z
+    .array(z.string(), { error: 'ids must be an array' })
+    .min(1, { error: 'ids is empty' })
+    .max(MAX_MOVE_SITES, { error: `at most ${MAX_MOVE_SITES} sites at once` }),
+  folderId: z.string({ error: 'invalid folderId' }).nullable(),
+})
+export type SitesMove = z.infer<typeof SitesMove>
+export const SitesMoveResponse = z.object({
+  moved: z.array(z.string()),
+  // The ids no Site has
+  missing: z.array(z.string()),
+})
+export type SitesMoveResponse = z.infer<typeof SitesMoveResponse>
+
 // POST /api/sites/:id/restore. Without version, the one before the latest
 export const RestoreRequest = z.object({
   version: z.number({ error: 'invalid version' }).int('invalid version').optional(),
@@ -185,6 +202,12 @@ export const FolderPatch = z.object({
   position: z.number({ error: 'invalid position' }).int('invalid position').optional(),
 })
 export type FolderPatch = z.infer<typeof FolderPatch>
+
+// PUT /api/folders/order: every folder's id, in the new order
+export const FolderOrder = z.object({
+  ids: z.array(z.string(), { error: 'ids must be an array' }),
+})
+export type FolderOrder = z.infer<typeof FolderOrder>
 
 // ---- Scopes
 

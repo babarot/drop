@@ -8,7 +8,13 @@ import { type Client, createClient } from '../../shared/client'
 import { app } from '../app'
 import type { AuthProvider, Backend, DropEnv } from '../backend/types'
 
-export function inProcessClient(backend: Backend, auth: AuthProvider): Client {
+// origin is the one the API sees, and what it builds absolute URLs (share links) from: the MCP
+// server passes drop's public origin so those URLs work outside this process
+export function inProcessClient(
+  backend: Backend,
+  auth: AuthProvider,
+  origin = 'http://drop.internal',
+): Client {
   // An app of its own, never served: only this client calls it
   const local = new Hono<DropEnv>()
   local.use('*', async (c, next) => {
@@ -17,7 +23,7 @@ export function inProcessClient(backend: Backend, auth: AuthProvider): Client {
   })
   local.route('/', app)
   return createClient({
-    baseUrl: 'http://drop.internal',
+    baseUrl: origin,
     // The API requires Content-Length on uploads, which a real fetch adds and app.request does not
     fetch: (async (input: string | URL | Request, init?: RequestInit) => {
       const req =

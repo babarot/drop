@@ -9,6 +9,7 @@
 import type {
   FolderListResponse,
   FolderMeta,
+  FolderOrder,
   HistoryBaseResponse,
   MissingObjectsResponse,
   PreviewUrlResponse,
@@ -18,6 +19,8 @@ import type {
   SiteListResponse,
   SiteMeta,
   SitePatch,
+  SitesMove,
+  SitesMoveResponse,
   TreeFile,
   TreePatch,
   TreePut,
@@ -53,6 +56,7 @@ export class StaleBaseError extends ApiError {}
 export interface SiteQuery {
   q?: string
   folder?: string
+  published?: boolean
   limit?: number
   offset?: number
 }
@@ -112,6 +116,7 @@ export function createClient(opts: ClientOptions = {}) {
       const p = new URLSearchParams()
       if (query.q) p.set('q', query.q)
       if (query.folder) p.set('folder', query.folder)
+      if (query.published !== undefined) p.set('published', String(query.published))
       if (query.limit !== undefined) p.set('limit', String(query.limit))
       if (query.offset !== undefined) p.set('offset', String(query.offset))
       return json(`/sites?${p}`)
@@ -131,7 +136,14 @@ export function createClient(opts: ClientOptions = {}) {
     // The Sites with exactly this Source name, across Folders (at most one, since Source names are
     // unique)
     async findSitesBySourceName(sourceName: string): Promise<SiteMeta[]> {
-      const body = await json<SiteListResponse>(`/sites?${new URLSearchParams({ sourceName })}`)
+      return client.findSitesBySourceNames([sourceName])
+    },
+
+    // The Sites with any of these Source names, in one request (at most 100 names)
+    async findSitesBySourceNames(sourceNames: string[]): Promise<SiteMeta[]> {
+      const p = new URLSearchParams(sourceNames.map((n): [string, string] => ['sourceName', n]))
+      p.set('limit', '100')
+      const body = await json<SiteListResponse>(`/sites?${p}`)
       return body.sites
     },
 
@@ -149,6 +161,9 @@ export function createClient(opts: ClientOptions = {}) {
       if (opts.sourceName) form.append('sourceName', opts.sourceName)
       return json('/sites', { method: 'POST', body: form })
     },
+
+    moveSites: (ids: string[], folderId: string | null): Promise<SitesMoveResponse> =>
+      send('POST', '/sites/move', { ids, folderId } satisfies SitesMove),
 
     updateSite: (id: string, patch: SitePatch): Promise<SiteMeta> =>
       send('PATCH', `/sites/${id}`, patch),
@@ -248,6 +263,14 @@ export function createClient(opts: ClientOptions = {}) {
 
     updateFolder: (id: string, patch: { name?: string; position?: number }): Promise<FolderMeta> =>
       send('PATCH', `/folders/${id}`, patch),
+
+    async setFolderOrder(ids: string[]): Promise<void> {
+      await request('/folders/order', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids } satisfies FolderOrder),
+      })
+    },
 
     async deleteFolder(id: string): Promise<void> {
       await request(`/folders/${id}`, { method: 'DELETE' })

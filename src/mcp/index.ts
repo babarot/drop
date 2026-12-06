@@ -39,7 +39,7 @@ export function mcpContext(req: Request, env: McpEnv, ctx: WaitUntil, scopes: Sc
   const backend = workersBackend(env, ctx)
   return {
     backend,
-    client: inProcessClient(backend, oauthAuth(scopes)),
+    client: inProcessClient(backend, oauthAuth(scopes), env.DROP_ORIGIN),
     scopes,
     origin: new URL(req.url).origin,
     siteUrl: (id) => `${env.DROP_ORIGIN}/p/${id}`,

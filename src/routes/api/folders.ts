@@ -1,8 +1,8 @@
 // Folders: the organizing shelf of the admin app
 
-import { asc, count, eq, max } from 'drizzle-orm'
+import { asc, count, eq, max, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { FolderCreate, FolderPatch } from '../../../shared/api'
+import { FolderCreate, FolderOrder, FolderPatch } from '../../../shared/api'
 import type { DropEnv } from '../../backend/types'
 import { type FolderRow, folders, sites } from '../../db/schema'
 import { isUniqueViolation } from '../../lib/db-errors'
@@ -53,6 +53,32 @@ folderRoutes.post('/folders', need('write'), async (c) => {
     throw e
   }
   return c.json(toFolderMeta(row, 0), 201)
+})
+
+// Put the folders in a new order in one statement: the body names every folder once. A client
+// renumbering folders one PATCH at a time in one request would run past the database queries a
+// request may make, and stop half done
+folderRoutes.put('/folders/order', need('write'), async (c) => {
+  const parsed = await readBody(c, FolderOrder)
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+  const { ids } = parsed.data
+  const db = c.var.backend.db.orm
+  const all = await db.select({ id: folders.id }).from(folders)
+  const known = new Set(all.map((f) => f.id))
+  if (
+    new Set(ids).size !== ids.length ||
+    ids.length !== known.size ||
+    !ids.every((id) => known.has(id))
+  ) {
+    return c.json({ error: 'ids must name every folder once' }, 400)
+  }
+  // The ids go in as one JSON string; each folder's position is its index in it
+  const order = JSON.stringify(ids)
+  await db.update(folders).set({
+    position: sql`(SELECT key FROM json_each(${order}) WHERE value = ${folders.id})`,
+    updatedAt: new Date().toISOString(),
+  })
+  return c.body(null, 204)
 })
 
 folderRoutes.patch('/folders/:id', need('write'), async (c) => {

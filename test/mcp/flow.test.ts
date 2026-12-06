@@ -84,6 +84,7 @@ describe('connecting an MCP client', () => {
     const html = await consent.text()
     expect(html).toContain('Allow Test client to use drop?')
     expect(html).toContain('read every Site, private ones included')
+    expect(html).toContain('cannot be undone')
     const handle = html.match(/name="handle" value="([^"]+)"/)?.[1] as string
     const cookie = (consent.headers.get('Set-Cookie') ?? '').split(';')[0] as string
 
@@ -115,7 +116,7 @@ describe('connecting an MCP client', () => {
     })
     expect(tokenRes.status).toBe(200)
     const token = (await tokenRes.json()) as { access_token: string; scope: string }
-    expect(token.scope.split(' ').sort()).toEqual(['read', 'write'])
+    expect(token.scope.split(' ').sort()).toEqual(['delete', 'publish', 'read', 'write'])
 
     const rpc = await call(`${MCP}/mcp`, {
       method: 'POST',

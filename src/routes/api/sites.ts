@@ -1,8 +1,8 @@
 // Sites: create from one HTML file, list, read, change, delete and download the Entry
 
-import { and, count, desc, eq, isNull, like, max, or } from 'drizzle-orm'
+import { and, count, desc, eq, isNull, like, max, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { SitePatch } from '../../../shared/api'
+import { SitePatch, SitesMove } from '../../../shared/api'
 import { type DropEnv, readBlob } from '../../backend/types'
 import { folders, type SiteRow, sites, versionFiles, versions } from '../../db/schema'
 import { ENTRY_PATH } from '../../lib/delivery'
@@ -50,20 +50,26 @@ siteRoutes.post('/sites', need('write'), async (c) => {
 siteRoutes.get('/sites', need('read'), async (c) => {
   const q = c.req.query('q')?.trim() ?? ''
   const folder = c.req.query('folder') ?? ''
-  const sourceName = c.req.query('sourceName')
+  // sourceName may be repeated, to look up several Sites by name in one request (MCP's move_sites)
+  const sourceNames = c.req.queries('sourceName')
   const limit = Math.min(Number(c.req.query('limit') ?? '50') || 50, 100)
   const offset = Number(c.req.query('offset') ?? '0') || 0
+  const published = c.req.query('published')
 
   const db = c.var.backend.db.orm
   const conds = []
-  if (sourceName !== undefined) {
+  if (sourceNames !== undefined) {
     // The dedicated path for matching a re-drop (exact match). Not combined with folder or search;
-    // looks across all sites
-    conds.push(eq(sites.sourceName, sourceName))
+    // looks across all sites. The names go in as one JSON string, under D1's bound-parameter limit
+    conds.push(
+      sql`${sites.sourceName} IN (SELECT value FROM json_each(${JSON.stringify(sourceNames)}))`,
+    )
   } else {
     if (q !== '') conds.push(or(like(sites.title, `%${q}%`), like(sites.sourceName, `%${q}%`)))
     if (folder === 'unfiled') conds.push(isNull(sites.folderId))
     else if (folder !== '') conds.push(eq(sites.folderId, folder))
+    if (published === 'true') conds.push(eq(sites.published, 1))
+    else if (published === 'false') conds.push(eq(sites.published, 0))
   }
   const where = conds.length > 0 ? and(...conds) : undefined
 
@@ -157,6 +163,30 @@ siteRoutes.patch('/sites/:id', need('write'), async (c) => {
     .returning()
   if (!row) return c.json({ error: 'not found' }, 404)
   return c.json(await currentMeta(c.var.backend, row))
+})
+
+// Put several Sites in a Folder, or take them out (folderId null), in one update: a client moving
+// many Sites one PATCH at a time would run past the database queries a request may make. Like
+// PATCH, moving is organizing and does not advance updatedAt
+siteRoutes.post('/sites/move', need('write'), async (c) => {
+  const parsed = await readBody(c, SitesMove)
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+  const { ids, folderId } = parsed.data
+  const db = c.var.backend.db.orm
+  if (folderId !== null) {
+    const [folder] = await db.select().from(folders).where(eq(folders.id, folderId))
+    if (!folder) return c.json({ error: 'folder not found' }, 400)
+  }
+  const unique = [...new Set(ids)]
+  // The ids go in as one JSON string expanded with json_each: one parameter per id would pass D1's
+  // limit of bound parameters per statement (as insertFiles in src/lib/versions.ts does)
+  const rows = await db
+    .update(sites)
+    .set({ folderId })
+    .where(sql`${sites.id} IN (SELECT value FROM json_each(${JSON.stringify(unique)}))`)
+    .returning({ id: sites.id })
+  const moved = new Set(rows.map((r) => r.id))
+  return c.json({ moved: [...moved], missing: unique.filter((id) => !moved.has(id)) })
 })
 
 siteRoutes.delete('/sites/:id', need('delete'), async (c) => {

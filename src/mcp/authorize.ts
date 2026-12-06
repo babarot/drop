@@ -9,6 +9,7 @@ import {
   type ConsentDescription,
   type OAuthHelpers,
 } from '@cloudflare/workers-oauth-provider'
+import { SCOPES } from '../../shared/api'
 import { type AccessKeys, remoteAccessKeys, verifyAccessClaims } from '../backend/access-auth'
 import type { Env } from '../backend/workers'
 import { workersBackend } from '../backend/workers'
@@ -16,8 +17,8 @@ import { mcpClients } from '../db/schema'
 import { redirectAllowed } from './redirects'
 
 export type McpProps = { email: string }
-// What an MCP client may do: read and write, never publish or delete (ADR-022)
-export const MCP_SCOPES = ['read', 'write']
+// What an MCP client may do: everything the admin app can (ADR-023)
+export const MCP_SCOPES: string[] = [...SCOPES]
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -50,7 +51,11 @@ function consentPage(email: string, d: ConsentDescription, handle: string): stri
 <p>${publisher} Access will be sent to <strong>${escapeHtml(d.redirectHost)}</strong>.</p>
 ${d.redirectIsLoopback ? '<p><strong>This sends access to an app on your computer.</strong></p>' : ''}
 <p>If you did not just start connecting this app yourself, deny.</p>
-<p>As ${escapeHtml(email)}, it will be able to read every Site, private ones included, and to create Sites and send new versions of any Site. It cannot delete Sites, make them public or private, or issue share links.</p>
+<p>As ${escapeHtml(email)}, it will be able to do everything you can in drop:</p>
+<ul><li>read every Site, private ones included</li>
+<li>create Sites, send new versions and organize Folders</li>
+<li>make Sites public or private, and issue share links that let anyone read a private Site</li>
+<li><strong>delete Sites with all their versions, which cannot be undone</strong></li></ul>
 <form method="post"><input type="hidden" name="handle" value="${escapeHtml(handle)}">
 <button class="ok" name="decision" value="approve">Allow</button> <button name="decision" value="deny">Deny</button></form>`
 }

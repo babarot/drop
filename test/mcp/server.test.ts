@@ -158,7 +158,11 @@ describe('redirect allowlist', () => {
 })
 
 // A JSON-RPC call to the MCP endpoint as a signed-in client with these scopes
-async function rpc(method: string, params: object, scopes = ['read', 'write']) {
+async function rpc(
+  method: string,
+  params: object,
+  scopes = ['read', 'write', 'publish', 'delete'],
+) {
   const req = new Request(`https://${MCP_HOST}/mcp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
@@ -180,21 +184,41 @@ const tool = async (name: string, args: object, scopes?: string[]) =>
   (await rpc('tools/call', { name, arguments: args }, scopes)) as unknown as ToolResult
 
 describe('tools', () => {
-  it('never get more than read and write', () => {
-    expect(mcpPrincipalScopes(['read', 'write', 'publish', 'delete'])).toEqual(['read', 'write'])
-    expect(mcpPrincipalScopes(['read'])).toEqual(['read'])
+  it('carry the API scopes the token holds, and nothing else', () => {
+    expect(mcpPrincipalScopes(['read', 'write', 'publish', 'delete', 'admin'])).toEqual([
+      'read',
+      'write',
+      'publish',
+      'delete',
+    ])
+    expect(mcpPrincipalScopes(['read', 'write'])).toEqual(['read', 'write'])
   })
 
-  it('offer no tool that deletes, publishes or shares', async () => {
-    const { tools } = (await rpc('tools/list', {})) as { tools: { name: string }[] }
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      'create_site',
+  it('tell clients which tools only read and which destroy', async () => {
+    const { tools } = (await rpc('tools/list', {})) as {
+      tools: { name: string; annotations: { readOnlyHint?: boolean; destructiveHint?: boolean } }[]
+    }
+    const by = (pred: (a: { readOnlyHint?: boolean; destructiveHint?: boolean }) => boolean) =>
+      tools
+        .filter((t) => pred(t.annotations))
+        .map((t) => t.name)
+        .sort()
+    expect(by((a) => a.readOnlyHint === true)).toEqual([
       'download_site',
       'get_site',
-      'list_sites',
-      'move_site',
-      'upload_site',
+      'list_folders',
+      'list_versions',
+      'read_file',
+      'search_sites',
     ])
+    expect(by((a) => a.destructiveHint === true)).toEqual([
+      'delete_folder',
+      'delete_site',
+      'set_published',
+      'share_link',
+    ])
+    // Every other tool says it is not destructive, rather than leaving the default (true)
+    expect(by((a) => a.readOnlyHint !== true && a.destructiveHint === undefined)).toEqual([])
   })
 
   it('create a Site from HTML and change it only on top of its version', async () => {
@@ -234,18 +258,99 @@ describe('tools', () => {
     expect(down.structuredContent?.downloadUrl).toMatch(/^https:\/\/mcp\.test\/transfer\//)
   })
 
-  it('list Sites and move them between folders', async () => {
-    await tool('create_site', { name: 'tool-move', html: '<title>m</title>' })
-    const folders = mcpContext(new Request('https://mcp.test/'), mcpEnv, ctx, ['read', 'write'])
-    const folder = await folders.client.createFolder('tool-folder')
-    const moved = await tool('move_site', { site: 'tool-move', folder: 'tool-folder' })
-    expect(moved.structuredContent?.folderId).toBe(folder.id)
-    const listed = await tool('list_sites', { folder: 'tool-folder' })
-    expect(
-      (listed.structuredContent as { sites: { name: string }[] }).sites.map((s) => s.name),
-    ).toEqual(['tool-move'])
-    const out = await tool('move_site', { site: 'tool-move', folder: 'unfiled' })
-    expect(out.structuredContent?.folderId).toBeNull()
+  it('search Sites a page at a time and move them between folders together', async () => {
+    const a = await tool('create_site', { name: 'tool-move-a', html: '<title>m</title>' })
+    await tool('create_site', { name: 'tool-move-b', html: '<title>m</title>' })
+    const folder = await tool('create_folder', { name: 'tool-folder' })
+    expect(folder.structuredContent).toMatchObject({ name: 'tool-folder', sites: 0 })
+    const id = (a.structuredContent as { id: string }).id
+    // More ids than D1 binds per statement, all in one request
+    const many = Array.from({ length: 98 }, () => crypto.randomUUID())
+    const moved = await tool('move_sites', {
+      sites: [id, 'tool-move-b', ...many],
+      folder: 'tool-folder',
+    })
+    expect((moved.structuredContent as { missing: string[] }).missing).toHaveLength(98)
+    const movedAgain = await tool('move_sites', {
+      sites: [id, 'tool-move-b', 'tool-move-a', 'no-such-site'],
+      folder: 'tool-folder',
+    })
+    expect(movedAgain.structuredContent).toMatchObject({ missing: ['no-such-site'] })
+    expect((movedAgain.structuredContent as { moved: string[] }).moved).toHaveLength(2)
+
+    const page = await tool('search_sites', { folder: 'tool-folder', limit: 1 })
+    expect(page.structuredContent).toMatchObject({ total: 2, offset: 0 })
+    const sites = (page.structuredContent as { sites: Record<string, unknown>[] }).sites
+    expect(sites).toHaveLength(1)
+    expect(Object.keys(sites[0] ?? {}).sort()).toEqual([
+      'folder',
+      'id',
+      'name',
+      'published',
+      'title',
+      'version',
+    ])
+    expect(sites[0]?.folder).toBe('tool-folder')
+
+    await tool('create_folder', { name: 'tool-first' })
+    const first = await tool('update_folder', { folder: 'tool-first', position: 0 })
+    expect(first.structuredContent).toMatchObject({ name: 'tool-first' })
+    const listed = await tool('list_folders', {})
+    const names = (listed.structuredContent as { folders: { name: string }[] }).folders.map(
+      (f) => f.name,
+    )
+    expect(names.slice(0, 2)).toEqual(['tool-first', 'tool-folder'])
+
+    const api = mcpContext(new Request('https://mcp.test/'), mcpEnv, ctx, ['read', 'write']).client
+    await expect(api.setFolderOrder([])).rejects.toThrow(/every folder once/)
+
+    const renamed = await tool('update_folder', { folder: 'tool-folder', name: 'tool-folder-2' })
+    expect(renamed.structuredContent).toMatchObject({ name: 'tool-folder-2', sites: 2 })
+    expect((await tool('delete_folder', { folder: 'tool-folder-2' })).isError).toBeFalsy()
+    const unfiled = await tool('get_site', { site: 'tool-move-b' })
+    expect(unfiled.structuredContent?.folder).toBeNull()
+  })
+
+  it('read files, delete them and restore versions', async () => {
+    await tool('create_site', { name: 'tool-files', html: '<title>f1</title>' })
+    const read = await tool('read_file', { site: 'tool-files', path: 'index.html' })
+    expect(read.content[0]?.text).toBe('<title>f1</title>')
+    await tool('upload_site', { site: 'tool-files', base: 1, html: '<title>f2</title>' })
+    const old = await tool('read_file', { site: 'tool-files', path: 'index.html', version: 1 })
+    expect(old.content[0]?.text).toBe('<title>f1</title>')
+    const entryGone = await tool('delete_files', {
+      site: 'tool-files',
+      base: 2,
+      paths: ['index.html'],
+    })
+    expect(entryGone.isError).toBe(true)
+
+    const restored = await tool('restore_version', { site: 'tool-files', version: 1 })
+    expect(restored.structuredContent).toMatchObject({ version: 3, title: 'f1' })
+    const versions = await tool('list_versions', { site: 'tool-files' })
+    expect((versions.structuredContent as { versions: unknown[] }).versions).toHaveLength(3)
+  })
+
+  it('publish, share and delete Sites', async () => {
+    await tool('create_site', { name: 'tool-public', html: '<title>p</title>' })
+    const link = await tool('share_link', { site: 'tool-public' })
+    expect((link.structuredContent as { url: string }).url).toMatch(
+      /^https:\/\/drop\.test\/p\/[0-9a-f-]{36}\?token=/,
+    )
+    const pub = await tool('set_published', { site: 'tool-public', published: true })
+    expect(pub.structuredContent).toMatchObject({ published: true })
+    expect((await tool('search_sites', { published: true })).structuredContent).toMatchObject({
+      total: 1,
+    })
+    expect((await tool('delete_site', { site: 'tool-public' })).isError).toBeFalsy()
+    expect((await tool('get_site', { site: 'tool-public' })).isError).toBe(true)
+  })
+
+  it('ask a connection approved before every scope was offered to reconnect', async () => {
+    await tool('create_site', { name: 'tool-old', html: '<title>o</title>' })
+    const res = await tool('delete_site', { site: 'tool-old' }, ['read', 'write'])
+    expect(res.isError).toBe(true)
+    expect(res.content[0]?.text).toMatch(/delete scope.*reconnect/)
   })
 
   it('are refused by the API what the token does not allow', async () => {

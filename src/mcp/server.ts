@@ -1,23 +1,41 @@
-// The MCP endpoint (ADR-022). Stateless: a server is built per request. Every tool calls the admin
-// API in this process as the OAuth client, with the scopes of its token (never more than read and
-// write), so the API's own checks decide what it may do. There is no tool that deletes, publishes,
-// makes private or issues a share link. Files never travel through MCP: a tool returns a one-time
-// URL and the client sends or fetches them with an ordinary HTTP request.
+// The MCP endpoint (ADR-022, ADR-023). Stateless: a server is built per request. Every tool calls
+// the admin API in this process as the OAuth client, with the scopes of its token, so the API's own
+// checks decide what it may do; a client given every scope can do everything the admin app can.
+// A Site's files do not travel through MCP, apart from one HTML page or one text file read: a tool
+// returns a one-time URL and the client sends or fetches them with an ordinary HTTP request.
 
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
 import themingGuide from '../../docs/theming.md'
-import { SCOPES, type Scope, type SiteMeta } from '../../shared/api'
+import { type FolderMeta, SCOPES, type Scope, type SiteMeta } from '../../shared/api'
 import { ApiError, type Client, StaleBaseError } from '../../shared/client'
+import { sendPatch } from '../../shared/upload'
 import { issueTicket, TICKET_LIFETIME_MS } from './tickets'
 import { TRANSFER_LIMITS, type TransferContext } from './transfer'
 
 export type McpAuth = { token: string; clientId?: string; scope: string[] }
 
-// The scopes an MCP client's requests carry: those its token holds, and only read and write
+// The scopes an MCP client's requests carry: those of the API that its token holds. A connection
+// approved before ADR-023 holds read and write only, until it is approved again
 export function mcpPrincipalScopes(granted: string[]): Scope[] {
-  return SCOPES.filter((s) => (s === 'read' || s === 'write') && granted.includes(s))
+  return SCOPES.filter((s) => granted.includes(s))
 }
+
+// The most bytes read_file returns, so a file fits in a tool result; larger ones are downloaded
+export const READ_FILE_MAX_BYTES = 100 * 1024
+// How many Sites search_sites returns when not told, and at most (the API's own cap)
+const SEARCH_DEFAULT = 30
+const SEARCH_MAX = 100
+
+// What a tool does, for clients that ask the person before some calls (MCP tool annotations).
+// destructiveHint defaults to true for a tool that writes, so it is set on every one
+const reads = { readOnlyHint: true, openWorldHint: false } as const
+const writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const
+const destroys = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const
+
+// Content types read_file returns as text
+const isText = (contentType: string) =>
+  contentType.startsWith('text/') || ['application/json', 'image/svg+xml'].includes(contentType)
 
 type Result = {
   content: { type: 'text'; text: string }[]
@@ -64,6 +82,8 @@ export function createServer(ctx: McpContext): McpServer {
     if (!folder) throw new ApiError(`no folder named ${ref}`, 404)
     return folder.id
   }
+  const folderNames = async () =>
+    new Map((await client.listFolders()).folders.map((f) => [f.id, f.name]))
   const describe = (site: SiteMeta) => ({
     id: site.id,
     name: site.sourceName,
@@ -88,7 +108,13 @@ export function createServer(ctx: McpContext): McpServer {
           'The Site has a newer version than base. Get or download it again, redo the change on top of it, and send it with the new version as base.',
         )
       }
-      if (e instanceof ApiError) return fail(e.message)
+      if (e instanceof ApiError) {
+        // A connection approved before every scope was offered (ADR-023) lacks the new ones
+        if (e.status === 403 && /lacks the \w+ scope/.test(e.message)) {
+          return fail(`${e.message}. Ask the user to reconnect drop (the MCP server) to grant it.`)
+        }
+        return fail(e.message)
+      }
       throw e
     }
   }
@@ -110,7 +136,7 @@ export function createServer(ctx: McpContext): McpServer {
         'drop keeps HTML pages as Sites with versions, private until the user publishes or shares them.',
         'Before writing HTML for drop, read the conventions in the resource drop://llms.txt.',
         'To change a Site, get or download it first and pass its version as base to upload_site; if a newer version was saved meanwhile, the change is refused and you should get the Site again.',
-        'You cannot delete Sites, make them public or private, or issue share links; ask the user to do that in the admin app.',
+        'You can also delete Sites and files, make Sites public or private, and issue share links. Deleting a Site cannot be undone, and publishing or sharing lets others read it: confirm with the user before you do either, unless they asked for it.',
       ].join(' '),
     },
   )
@@ -130,6 +156,7 @@ export function createServer(ctx: McpContext): McpServer {
     'create_site',
     {
       title: 'Create a Site',
+      annotations: writes,
       description:
         'Create a new Site. Pass html for a one-page Site written here; without html, this returns a one-time URL to send a local HTML file or directory to. Follow the conventions in drop://llms.txt. The Site is private.',
       inputSchema: z.object({
@@ -163,6 +190,7 @@ export function createServer(ctx: McpContext): McpServer {
     'upload_site',
     {
       title: 'Send a new version of a Site',
+      annotations: writes,
       description:
         "Make a new version of an existing Site, on top of base: the version you started from (from get_site or download_site). Pass html to replace the Site's main page and keep its other files; without html, this returns a one-time URL to send a local HTML file (the main page) or a directory (all of the Site's files) to.",
       inputSchema: z.object({
@@ -192,6 +220,7 @@ export function createServer(ctx: McpContext): McpServer {
     'get_site',
     {
       title: 'Show a Site',
+      annotations: reads,
       description: 'A Site with its url, current version and the paths of its files',
       inputSchema: z.object({ site: z.string().describe("The Site's id or source name") }),
     },
@@ -199,8 +228,10 @@ export function createServer(ctx: McpContext): McpServer {
       run(async () => {
         const site = await resolveSite(ref)
         const files = await client.getFiles(site.id)
+        const names = await folderNames()
         return ok({
           ...describe(site),
+          folder: site.folderId ? (names.get(site.folderId) ?? null) : null,
           version: files.version,
           entry: files.entry,
           files: files.files.map((f) => f.path),
@@ -209,23 +240,106 @@ export function createServer(ctx: McpContext): McpServer {
   )
 
   server.registerTool(
-    'list_sites',
+    'search_sites',
     {
-      title: 'List Sites',
-      description: 'Sites, newest first, optionally in one folder or matching a query',
+      title: 'Search Sites',
+      annotations: reads,
+      description: `Sites, newest first, a page at a time: by words in the title or source name, by folder, or by visibility. Returns total; pass offset to get the next page (${SEARCH_DEFAULT} by default, at most ${SEARCH_MAX}).`,
       inputSchema: z.object({
-        folder: z.string().optional().describe('A folder name or id, or "unfiled"'),
         query: z.string().optional().describe('Words to match in the title or source name'),
+        folder: z.string().optional().describe('A folder name or id, or "unfiled"'),
+        published: z
+          .boolean()
+          .optional()
+          .describe('Only public (true) or only private (false) Sites'),
+        limit: z.number().int().min(1).max(SEARCH_MAX).optional(),
+        offset: z.number().int().min(0).optional(),
       }),
     },
-    async ({ folder, query }) =>
+    async ({ query, folder, published, limit, offset }) =>
       run(async () => {
         const folderId = folder === 'unfiled' ? 'unfiled' : await resolveFolder(folder)
-        const { sites } = await client.listAllSites({
+        const page = await client.listSites({
           ...(query ? { q: query } : {}),
           ...(folderId ? { folder: folderId } : {}),
+          ...(published !== undefined ? { published } : {}),
+          limit: limit ?? SEARCH_DEFAULT,
+          offset: offset ?? 0,
         })
-        return ok({ sites: sites.map(describe) })
+        const names = await folderNames()
+        return ok({
+          total: page.total,
+          offset: offset ?? 0,
+          sites: page.sites.map((site) => ({
+            id: site.id,
+            name: site.sourceName,
+            title: site.title,
+            version: site.version,
+            published: site.published,
+            folder: site.folderId ? (names.get(site.folderId) ?? null) : null,
+          })),
+        })
+      }),
+  )
+
+  server.registerTool(
+    'list_versions',
+    {
+      title: "List a Site's versions",
+      annotations: reads,
+      description: 'The versions of a Site, newest first, with their titles, dates and file counts',
+      inputSchema: z.object({ site: z.string().describe("The Site's id or source name") }),
+    },
+    async ({ site: ref }) =>
+      run(async () => {
+        const site = await resolveSite(ref)
+        const { versions } = await client.listVersions(site.id)
+        return ok({
+          name: site.sourceName,
+          versions: versions.map((v) => ({
+            version: v.version,
+            title: v.title,
+            createdAt: v.createdAt,
+            current: v.current,
+            entry: v.entryPath,
+            files: v.fileCount,
+          })),
+        })
+      }),
+  )
+
+  server.registerTool(
+    'read_file',
+    {
+      title: 'Read a file of a Site',
+      annotations: reads,
+      description: `The text of one file of a Site, in its current version or an older one. Only text files up to ${READ_FILE_MAX_BYTES / 1024} KB; use download_site for others.`,
+      inputSchema: z.object({
+        site: z.string().describe("The Site's id or source name"),
+        path: z.string().describe('The path of the file in the Site, such as index.html'),
+        version: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe('A version; the current one if left out'),
+      }),
+    },
+    async ({ site: ref, path, version }) =>
+      run(async () => {
+        const site = await resolveSite(ref)
+        const v = version ?? site.version
+        const { files } = await client.getVersionFiles(site.id, v)
+        const file = files.find((f) => f.path === path)
+        if (!file) return fail(`version ${v} of ${site.sourceName} has no file ${path}`)
+        if (!isText(file.contentType)) return fail(`${path} is not a text file; use download_site`)
+        if (file.size > READ_FILE_MAX_BYTES) {
+          return fail(
+            `${path} has ${file.size} bytes, more than read_file returns; use download_site`,
+          )
+        }
+        const text = await client.readFileText(site.id, v, path)
+        return { content: [{ type: 'text', text }], structuredContent: { path, version: v, text } }
       }),
   )
 
@@ -233,6 +347,7 @@ export function createServer(ctx: McpContext): McpServer {
     'download_site',
     {
       title: 'Download a Site',
+      annotations: reads,
       description:
         "Returns a one-time URL that sends the current version's files as a gzipped tar, and that version: pass it as base to upload_site after changing the files.",
       inputSchema: z.object({ site: z.string().describe("The Site's id or source name") }),
@@ -265,20 +380,211 @@ export function createServer(ctx: McpContext): McpServer {
   )
 
   server.registerTool(
-    'move_site',
+    'move_sites',
     {
-      title: 'Move a Site to a folder',
-      description: 'Put a Site in a folder, or take it out with "unfiled"',
+      title: 'Move Sites to a folder',
+      annotations: writes,
+      description: 'Put Sites in a folder, or take them out with "unfiled" (up to 100 at once)',
       inputSchema: z.object({
-        site: z.string().describe("The Site's id or source name"),
+        sites: z.array(z.string()).min(1).max(100).describe("The Sites' ids or source names"),
         folder: z.string().describe('A folder name or id, or "unfiled"'),
       }),
     },
-    async ({ site: ref, folder }) =>
+    async ({ sites, folder }) =>
+      run(async () => {
+        const folderId = await resolveFolder(folder)
+        // Names are looked up together in one request, not one per Site
+        const names = sites.filter((ref) => !SITE_ID_RE.test(ref))
+        const byName = new Map<string, string>()
+        if (names.length > 0) {
+          for (const site of await client.findSitesBySourceNames(names)) {
+            byName.set(site.sourceName, site.id)
+          }
+        }
+        const unknown = sites.filter((ref) => !SITE_ID_RE.test(ref) && !byName.has(ref))
+        const ids = sites.flatMap((ref) =>
+          SITE_ID_RE.test(ref) ? [ref] : byName.has(ref) ? [byName.get(ref) as string] : [],
+        )
+        const result =
+          ids.length > 0 ? await client.moveSites(ids, folderId) : { moved: [], missing: [] }
+        return ok({ moved: result.moved, missing: [...result.missing, ...unknown] })
+      }),
+  )
+
+  server.registerTool(
+    'delete_files',
+    {
+      title: 'Delete files from a Site',
+      annotations: writes,
+      description:
+        'Make a new version of a Site without the given files, on top of base. The files stay in older versions, so restore_version brings them back. To delete the main page, pass a new entry too.',
+      inputSchema: z.object({
+        site: z.string().describe("The Site's id or source name"),
+        base: z.number().int().min(1).describe('The version this change was made on'),
+        paths: z.array(z.string()).min(1).describe('The paths of the files to delete'),
+        entry: z.string().optional().describe('A new main page, when the current one is deleted'),
+      }),
+    },
+    async ({ site: ref, base, paths, entry }) =>
       run(async () => {
         const site = await resolveSite(ref)
-        const folderId = await resolveFolder(folder)
-        return ok(describe(await client.updateSite(site.id, { folderId })))
+        return ok(
+          describe(
+            await sendPatch(client, site.id, base, {
+              delete: paths,
+              ...(entry !== undefined ? { entry } : {}),
+            }),
+          ),
+        )
+      }),
+  )
+
+  server.registerTool(
+    'restore_version',
+    {
+      title: 'Restore an older version',
+      annotations: writes,
+      description:
+        'Add the content of an older version as a new version (nothing is overwritten, so this can itself be undone). Without version, the one before the current.',
+      inputSchema: z.object({
+        site: z.string().describe("The Site's id or source name"),
+        version: z.number().int().min(1).optional(),
+      }),
+    },
+    async ({ site: ref, version }) =>
+      run(async () => {
+        const site = await resolveSite(ref)
+        return ok(describe(await client.restore(site.id, version)))
+      }),
+  )
+
+  server.registerTool(
+    'set_published',
+    {
+      title: 'Make a Site public or private',
+      annotations: destroys,
+      description:
+        'Make a Site public (anyone with its URL can read it) or private again. Confirm with the user before making a Site public, unless they asked for it.',
+      inputSchema: z.object({
+        site: z.string().describe("The Site's id or source name"),
+        published: z.boolean(),
+      }),
+    },
+    async ({ site: ref, published }) =>
+      run(async () => {
+        const site = await resolveSite(ref)
+        return ok(describe(await client.updateSite(site.id, { published })))
+      }),
+  )
+
+  server.registerTool(
+    'share_link',
+    {
+      title: 'Issue a share link',
+      annotations: destroys,
+      description:
+        'A link that lets anyone read a private Site until it expires. Confirm with the user before issuing one, unless they asked for it.',
+      inputSchema: z.object({ site: z.string().describe("The Site's id or source name") }),
+    },
+    async ({ site: ref }) =>
+      run(async () => {
+        const site = await resolveSite(ref)
+        const link = await client.getShareLink(site.id)
+        return ok({ url: link.url, expiresInSeconds: link.expiresIn })
+      }),
+  )
+
+  server.registerTool(
+    'delete_site',
+    {
+      title: 'Delete a Site',
+      annotations: destroys,
+      description:
+        'Delete a Site with all its versions. This cannot be undone: confirm with the user first, unless they asked for it.',
+      inputSchema: z.object({ site: z.string().describe("The Site's id or source name") }),
+    },
+    async ({ site: ref }) =>
+      run(async () => {
+        const site = await resolveSite(ref)
+        await client.deleteSite(site.id)
+        return ok({ deleted: site.sourceName, id: site.id })
+      }),
+  )
+
+  const describeFolder = (f: FolderMeta) => ({ id: f.id, name: f.name, sites: f.siteCount })
+
+  server.registerTool(
+    'list_folders',
+    {
+      title: 'List folders',
+      annotations: reads,
+      description: 'The folders, in their order, with how many Sites each holds',
+      inputSchema: z.object({}),
+    },
+    async () =>
+      run(async () => ok({ folders: (await client.listFolders()).folders.map(describeFolder) })),
+  )
+
+  server.registerTool(
+    'create_folder',
+    {
+      title: 'Create a folder',
+      annotations: writes,
+      description: 'Create a folder, at the end of the order',
+      inputSchema: z.object({ name: z.string().min(1) }),
+    },
+    async ({ name }) => run(async () => ok(describeFolder(await client.createFolder(name)))),
+  )
+
+  server.registerTool(
+    'update_folder',
+    {
+      title: 'Rename or reorder a folder',
+      annotations: writes,
+      description: 'Rename a folder, or move it to another place in the order (0 is first)',
+      inputSchema: z.object({
+        folder: z.string().describe('A folder name or id'),
+        name: z.string().min(1).optional(),
+        position: z.number().int().min(0).optional(),
+      }),
+    },
+    async ({ folder, name, position }) =>
+      run(async () => {
+        const id = await resolveFolder(folder)
+        if (id === null) return fail('name a folder')
+        let updated = name !== undefined ? await client.updateFolder(id, { name }) : undefined
+        if (position !== undefined) {
+          // The order is the folders' positions: renumber them all, as the admin app does when a
+          // folder is dragged
+          const all = (await client.listFolders()).folders
+          const order = all.filter((f) => f.id !== id)
+          const target = all.find((f) => f.id === id)
+          if (!target) return fail(`no folder ${folder}`)
+          order.splice(Math.min(position, order.length), 0, target)
+          // One request renumbers every folder, so the order never stops half changed
+          await client.setFolderOrder(order.map((f) => f.id))
+          updated = undefined
+        }
+        const result = updated ?? (await client.listFolders()).folders.find((f) => f.id === id)
+        return result ? ok(describeFolder(result)) : fail(`no folder ${folder}`)
+      }),
+  )
+
+  server.registerTool(
+    'delete_folder',
+    {
+      title: 'Delete a folder',
+      annotations: destroys,
+      description:
+        'Delete a folder. Its Sites are not deleted; they become unfiled. Confirm with the user first, unless they asked for it.',
+      inputSchema: z.object({ folder: z.string().describe('A folder name or id') }),
+    },
+    async ({ folder }) =>
+      run(async () => {
+        const id = await resolveFolder(folder)
+        if (id === null) return fail('name a folder')
+        await client.deleteFolder(id)
+        return ok({ deleted: folder })
       }),
   )
 
