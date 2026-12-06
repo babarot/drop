@@ -21,10 +21,10 @@ When adding a new concept, update the glossary before the code.
 
 - `src/` — the Worker (Hono). `routes/api.ts` is the admin API, `routes/view.ts` is public delivery. `app.ts` holds
   all the routes, and the entry point (`index.ts` for Workers) sets up the Backend from `backend/` (the swappable
-  parts: D1, R2, Access and so on) and hands it over
+  parts: D1, R2, admin authentication and so on) and hands it over
 - `cli/` — the CLI (Bun. `pnpm cli serve`). `serve` runs drop without Cloudflare
   (127.0.0.1 only. Authentication is `src/backend/token-auth.ts`). `pnpm build:cli` builds a single binary (`dist/drop`)
-- `app/src/` — the admin SPA (React, under `/sites/`. Protected by Cloudflare Access)
+- `app/src/` — the admin SPA (React, under `/sites/`. Only the admin, signed in with drop's own token (ADR-012))
 - `shared/` — definitions imported by both the Worker and the SPA (security settings, menus, theme and so on)
 - `migrations/` — D1 migrations
 - `docs/adr/` — records of design decisions. How to write them: `.claude/rules/adr.md`. Record a decision that spans the runtimes (the Worker/SSR in `src/`, the SPA in `app/src/`, `shared/` across both), including what is deliberately not shared.

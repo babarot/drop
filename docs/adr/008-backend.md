@@ -22,8 +22,8 @@ touch `c.env` directly. A Backend bundles the parts that differ per runtime (`sr
 the database, where Objects are stored, admin authentication, serving the admin SPA, the preview
 secret, and scheduling cleanup after the response.
 
-- The Workers backend (`src/backend/workers.ts`) is built per request from `env`: D1, R2, Access or
-  drop's own token, `ASSETS`, `waitUntil`.
+- The Workers backend (`src/backend/workers.ts`) is built per request from `env`: D1, R2, admin
+  authentication, `ASSETS`, `waitUntil`.
 - The Bun backend (`src/backend/bun.ts`) is built once at startup: `bun:sqlite`, a folder on disk,
   and the same `migrations/*.sql`.
 

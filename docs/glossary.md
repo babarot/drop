@@ -33,13 +33,13 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 
 | Term | Japanese | What it refers to | Name in code |
 |---|---|---|---|
-| Admin | 管理者 | The only person who can upload and manage (me). Logs in with Cloudflare Access (AUTH = "access") or comes in with the admin token (AUTH = "token" and drop serve) | `isAdmin`, `isAdminViewer` |
-| Admin token | 管理者のトークン | The admin's credential when Access is not used (at least 32 characters). The CLI sends it as a Bearer token; in a browser, entering it at /login turns it into a signed cookie with an expiry | `tokenAuth` (`src/backend/token-auth.ts`), `DROP_ADMIN_TOKEN` |
+| Admin | 管理者 | The only person who can upload and manage (me). Comes in with the admin token (ADR-012) | `isAdmin`, `isAdminViewer` |
+| Admin token | 管理者のトークン | The admin's credential (at least 32 characters). The CLI sends it as a Bearer token; in a browser, entering it at /login turns it into a signed cookie with an expiry | `tokenAuth` (`src/backend/token-auth.ts`), `DROP_ADMIN_TOKEN` |
 | Visitor | 訪問者 | Any viewer other than the Admin | (no type) |
 | Published / Private | 公開 / 非公開 | The visibility of a Site. A private Site returns the same 404 as a nonexistent Site | `published` |
 | View token | ビュートークン | A short-lived HMAC credential that lets someone read a private Site. It has two scopes: view (Preview and Share link; signs `{siteId}.{exp}`) and history (History preview; signs `history:{siteId}.{exp}`). A token of the other scope is invalid (docs/adr/002-view-token.md) | `createViewToken`, `verifyViewToken`, `TokenScope`, `?token=` |
-| Preview | プレビュー | The use of a View token issued automatically for the iframe when the admin opens their own private Site. It expires with the admin's Access session | `adminSessionExpiry`, `apiSessionExpiry`, `createViewTokenUntil` |
-| History preview | 履歴プレビュー | The use that shows the file tree of a past Version in an iframe, to the admin only. Requires a history-scope View token even for a published Site. It expires with the Access session | `/p/:id/h/:token/:version/*path`, `/api/sites/:id/history-base` |
+| Preview | プレビュー | The use of a View token issued automatically for the iframe when the admin opens their own private Site. It expires with the admin's session | `adminSessionExpiry`, `apiSessionExpiry`, `createViewTokenUntil` |
+| History preview | 履歴プレビュー | The use that shows the file tree of a past Version in an iframe, to the admin only. Requires a history-scope View token even for a published Site. It expires with the admin's session | `/p/:id/h/:token/:version/*path`, `/api/sites/:id/history-base` |
 | Share link | 共有リンク | A URL with a View token, to give to someone else (TTL 10 minutes) | menu key `share-link`, `SHARE_TTL_SECONDS`, UI label `copy share link` |
 
 ### Delivery
@@ -66,7 +66,7 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 
 | Term | Japanese | What it refers to | Name in code |
 |---|---|---|---|
-| Backend | バックエンド | The bundle of parts whose implementation differs per runtime (the DB, where Objects are stored, admin authentication, serving the admin SPA, secrets and settings, scheduling cleanup). The shared code (routes, Commit, delivery) never touches D1 or R2 directly; it goes through the Backend. There is a Workers backend (D1 + R2 + Cloudflare Access) and a Bun backend (SQLite + files) | `Backend` (`src/backend/`), `c.var.backend` |
+| Backend | バックエンド | The bundle of parts whose implementation differs per runtime (the DB, where Objects are stored, admin authentication, serving the admin SPA, secrets and settings, scheduling cleanup). The shared code (routes, Commit, delivery) never touches D1 or R2 directly; it goes through the Backend. There is a Workers backend (D1 + R2) and a Bun backend (SQLite + files) | `Backend` (`src/backend/`), `c.var.backend` |
 
 ## Pairs that are easy to confuse
 
@@ -74,7 +74,7 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 - **Folder and Directory**: a Folder is the organizing shelf in the admin app; a Directory is the path hierarchy within a Site
 - **Backend and Worker**: the Worker is the program itself, running on Cloudflare Workers. The Backend is the bundle of parts handed to the shared code inside it, and the Workers backend is one of them
 - **Source name and Source**: the Source name is the name of what was dropped; the Source is the text view of the body
-- **Preview and Share link**: both are View tokens. They differ only in use and expiry (a Preview lasts until the Access session ends, a Share link 10 minutes from issue)
+- **Preview and Share link**: both are View tokens. They differ only in use and expiry (a Preview lasts until the admin's session ends, a Share link 10 minutes from issue)
 
 ## Words not to use
 

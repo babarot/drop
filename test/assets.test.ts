@@ -6,7 +6,7 @@ import { legacyCanonical } from './legacy-name'
 
 // Delivery of Assets (Files other than HTML). Files are added with PATCH /tree (test/helpers.ts)
 
-const ADMIN = { Cookie: 'CF_Authorization=dev' }
+const ADMIN = { Cookie: 'drop_test_admin=1' }
 
 // Adding a file also creates a new Version, so the history preview looks at the latest Version
 async function latestVersion(id: string): Promise<number> {

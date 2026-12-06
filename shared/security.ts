@@ -6,7 +6,7 @@
 //
 // What the flags are for:
 // - allow-scripts: lets scripts in uploaded HTML run (the origin is opaque, so they cannot touch
-//   cookies (including the Access JWT) or the shell's DOM)
+//   cookies (including the admin's session) or the shell's DOM)
 // - allow-popups + allow-popups-to-escape-sandbox: needed so <a target="_blank"> in the HTML can
 //   open a PDF asset in the browser's viewer in a new tab. A popup inherits its opener's sandbox
 //   flags, so without escape the PDF is not displayed and gets downloaded instead.

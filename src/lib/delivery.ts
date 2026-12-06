@@ -85,7 +85,7 @@ export function fileHeaders(contentType: string, published: boolean): Record<str
   }
   if (contentType === 'text/html') {
     // This CSP sandbox header is the keystone of the same-origin boundary. It gives uploaded HTML
-    // an opaque origin, isolating it from cookies (including the Access JWT) and the DOM. Never
+    // an opaque origin, isolating it from cookies (including the admin's session) and the DOM. Never
     // remove it
     headers['Content-Security-Policy'] = RAW_SANDBOX_CSP
     headers['Content-Type'] = 'text/html; charset=utf-8'

@@ -15,7 +15,7 @@ import {
 import { applyDropDefaults, type ForcedTheme, targetPdfLinks } from '../lib/rewrite'
 import { siteHasHistory } from '../lib/versions'
 import { createViewTokenUntil, verifyViewToken } from '../lib/view-token'
-import { adminSessionExpiry, isAdminViewer } from '../middleware/access'
+import { adminSessionExpiry, isAdminViewer } from '../middleware/admin'
 import { renderGone, renderNotFound, renderShell } from '../views/shell'
 
 export const view = new Hono<DropEnv>()
@@ -84,7 +84,7 @@ view.get('/:id', async (c) => {
   if (access === 'deny') return notFound(c)
 
   // Private preview: requests from a sandboxed iframe are not guaranteed to carry cookies, so a
-  // signed token goes in the path of the iframe src. Its expiry matches the admin's Access
+  // signed token goes in the path of the iframe src. Its expiry matches the admin's
   // session, so the admin can keep browsing for as long as the session is valid.
   // A visitor who came through a share link gets the received token passed on as is. Issuing a
   // new one here would let anyone holding the link extend its expiry just by reloading

@@ -14,8 +14,7 @@ import type {
 const headers = { 'X-Drop-Request': '1' }
 
 async function ensureOk(res: Response): Promise<Response> {
-  // Under drop's own token auth, not logged in or the login expired. Go to the login page
-  // (with Access, /login redirects to /sites and Access at the edge handles the login)
+  // Not logged in or the login expired. Go to the login page
   if (res.status === 401) {
     // Read it from globalThis so it also type-checks under the test types (which lack the DOM)
     ;(globalThis as unknown as { location: { assign(url: string): void } }).location.assign(
@@ -219,7 +218,7 @@ export async function fetchVersionFileBytes(
 }
 
 // Root of the history preview file tree (/p/:id/h/{token}/). Append `{version}/{entryPath}` and
-// load it in the iframe. The token lasts as long as the admin's Access session and covers every
+// load it in the iframe. The token lasts as long as the admin's session and covers every
 // Version of the Site
 export async function fetchHistoryBase(id: string): Promise<string> {
   const res = await ensureOk(await fetch(`/api/sites/${id}/history-base`, { headers }))

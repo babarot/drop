@@ -1,5 +1,5 @@
 // Checks drop's own token authentication (src/backend/token-auth.ts) over real HTTP against a drop
-// on the Bun backend. The same authentication as Workers' AUTH = "token". Runs only in the Bun
+// on the Bun backend. The same authentication as on Workers. Runs only in the Bun
 // project
 
 import { Database } from 'bun:sqlite'

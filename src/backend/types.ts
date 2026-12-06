@@ -1,5 +1,5 @@
 // Backend: the bundle of parts whose implementation differs per runtime (docs/glossary.md). Shared
-// code (routes, Commit, delivery) never touches D1, R2 or Access directly; it goes through this,
+// code (routes, Commit, delivery) never touches D1 or R2 directly; it goes through this,
 // carried on the Hono context (c.var.backend).
 // There is a Workers backend (src/backend/workers.ts) and a Bun backend
 
@@ -67,7 +67,7 @@ export interface BlobStore {
 
 export type DropContext = Context<DropEnv>
 
-// Admin authentication (Cloudflare Access and the like)
+// Admin authentication (drop's own token, or the stand-ins for development and tests)
 export interface AuthProvider {
   // The gatekeeper for /api/*. null to let the request through, or the response to refuse it with
   guardApi(c: DropContext): Promise<Response | null>
@@ -77,8 +77,7 @@ export interface AuthProvider {
   // On the public side (/p/:id), the admin's session expiry (Unix seconds). null if not the admin
   adminSessionExpiry(c: DropContext): Promise<number | null>
   // Browser login (GET /login, POST /login, POST /logout). Only authentication with drop's own
-  // token has these. For one without them (Access), GET /login redirects to /sites (so the user
-  // logs in again through Access at the edge)
+  // token has these. Without them (development and tests), GET /login redirects to /sites
   loginPage?(c: DropContext): Promise<Response>
   loginSubmit?(c: DropContext): Promise<Response>
   logout?(c: DropContext): Promise<Response>

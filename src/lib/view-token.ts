@@ -3,7 +3,7 @@
 // 1. Preview in the admin UI: a sandboxed iframe gets an opaque origin and is not guaranteed to
 //    send cookies, so private access to the file tree (/p/:id/t/:token/*) is authorized with a
 //    token. The token is in the path, so relative references carry it too (ADR-004).
-//    Its expiry matches the admin's Access session (while the session is valid, the admin can
+//    Its expiry matches the admin's session (while the session is valid, the admin can
 //    view as the admin inside the iframe too, and both end at the same time)
 // 2. Short-lived share links: show a site to someone else for 10 minutes without publishing it
 //    (/p/:id?token=...)
@@ -69,7 +69,7 @@ export async function createViewToken(
 }
 
 // Issue with an explicit expiry (Unix seconds). The admin's preview and history preview pass the
-// expiry of the Access session
+// expiry of the admin's session
 export async function createViewTokenUntil(
   secret: string,
   siteId: string,

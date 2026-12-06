@@ -8,7 +8,7 @@ import type { VersionMeta } from '../src/types'
 
 const CSRF = { 'X-Drop-Request': '1' }
 const JSON_HEADERS = { ...CSRF, 'Content-Type': 'application/json' }
-const ADMIN = { Cookie: 'CF_Authorization=dev' }
+const ADMIN = { Cookie: 'drop_test_admin=1' }
 // Same values as the miniflare bindings in vitest.config.ts
 const SECRET = 'test-preview-secret'
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'

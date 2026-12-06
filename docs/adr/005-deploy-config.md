@@ -31,14 +31,12 @@ and writes `wrangler.deploy.json` (not committed). CI runs it with GitHub reposi
 deploys with `wrangler deploy --config wrangler.deploy.json`; migrations are applied with the same
 config.
 
-- Required: `DROP_DOMAIN`, `D1_DATABASE_ID`, `DROP_AUTH` (`access` or `token`)
-- With `DROP_AUTH=access`: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`
-- Optional: `WORKER_NAME`, `D1_DATABASE_NAME`, `R2_BUCKET`
+The variables it reads, required and optional, are listed in the script.
 
 The script fails instead of writing a config when a required value is missing or malformed, so a
 deployment never goes out with the placeholder D1 id or without a domain. Secrets stay where they
 were: GitHub Secrets for CI (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) and `wrangler secret`
-for the Worker (`PREVIEW_SECRET`, and `DROP_ADMIN_TOKEN` / `DROP_SESSION_SECRET` with token auth).
+for the Worker (`PREVIEW_SECRET`, `DROP_ADMIN_TOKEN`, `DROP_SESSION_SECRET`).
 
 ### The deploy job runs only where an instance is configured
 

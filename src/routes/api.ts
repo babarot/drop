@@ -37,7 +37,7 @@ import {
   siteHasHistory,
 } from '../lib/versions'
 import { createViewToken, createViewTokenUntil, SHARE_TTL_SECONDS } from '../lib/view-token'
-import { apiSessionExpiry } from '../middleware/access'
+import { apiSessionExpiry } from '../middleware/admin'
 import type { FolderMeta, SiteMeta, VersionFileMeta, VersionMeta } from '../types'
 
 function toMeta(row: SiteRow, hasHistory: boolean, version?: number): SiteMeta {
@@ -159,7 +159,7 @@ async function parseHtmlUpload(c: DropContext): Promise<HtmlUpload> {
 }
 
 // The root URL of the file tree (with a trailing /). For a private site, a token for the admin
-// UI goes in the path. Its expiry matches the admin's Access session (as in the shell;
+// UI goes in the path. Its expiry matches the admin's session (as in the shell;
 // src/routes/view.ts). The token is in the path for the same reason as filesBase in
 // src/routes/view.ts (ADR-004)
 async function filesBaseFor(c: DropContext, row: SiteRow): Promise<string> {
@@ -393,7 +393,7 @@ api.get('/sites/:id/preview-url', async (c) => {
 
 // The root of the history preview's file tree (/p/:id/h/{token}/, with a trailing /). Used with a
 // version and Path appended. The token has the history scope and covers every version of the
-// Site. Its expiry matches the admin's Access session (as in filesBaseFor). Even for a published
+// Site. Its expiry matches the admin's session (as in filesBaseFor). Even for a published
 // Site, past versions open only with this token (/:id/h in src/routes/view.ts)
 api.get('/sites/:id/history-base', async (c) => {
   const id = c.req.param('id')
@@ -430,7 +430,7 @@ api.get('/sites/:id/share-link', async (c) => {
   return c.json({ url, expiresIn: SHARE_TTL_SECONDS })
 })
 
-// Download for getting the original back. It sits behind Access rather than on the public raw
+// Download for getting the original back. It sits behind the admin API rather than on the public raw
 // route so that private sites can be downloaded too.
 // This surface returns HTML on the same origin, so it must never render (attachment + sandbox +
 // nosniff). The client sets the file name (a.download)

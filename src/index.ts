@@ -1,4 +1,4 @@
-// The Workers entry point. Builds a Workers backend (D1 + R2 + Access) per request and hands it to
+// The Workers entry point. Builds a Workers backend (D1 + R2) per request and hands it to
 // the shared app
 
 import { Hono } from 'hono'

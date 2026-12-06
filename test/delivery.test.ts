@@ -6,7 +6,7 @@ import type { SiteMeta } from '../src/types'
 import { addFile } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
-const ADMIN = { Cookie: 'CF_Authorization=dev' }
+const ADMIN = { Cookie: 'drop_test_admin=1' }
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 async function upload(html: string, name: string): Promise<SiteMeta> {
@@ -176,7 +176,7 @@ describe('file tree routes', () => {
 })
 
 describe('admin preview token lifetime', () => {
-  // Admin tokens last as long as the Access session (the test environment's session is 1 hour).
+  // Admin tokens last as long as the admin's session (the test environment's session is 1 hour).
   // Browsing several Pages does not hit 410 midway while the session is valid
   it('lasts as long as the admin session on the shell and the preview url', async () => {
     const site = await upload('<h1>long preview</h1>', 'long-preview.html')

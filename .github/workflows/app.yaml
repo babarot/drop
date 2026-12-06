@@ -88,9 +88,6 @@ jobs:
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
           D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
           R2_BUCKET: ${{ vars.R2_BUCKET }}
-          DROP_AUTH: ${{ vars.DROP_AUTH }}
-          ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
-          ACCESS_AUD: ${{ vars.ACCESS_AUD }}
       # Apply any new migrations to the production D1 automatically. Idempotent.
       # Only additive migrations may ship in a single push (split breaking changes into
       # expand -> deploy -> contract)

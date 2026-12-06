@@ -336,7 +336,7 @@ describe('public site view', () => {
 
     // With ENVIRONMENT=test, the cookie being present means admin
     const viewRes = await SELF.fetch(`https://drop.test/p/${site.id}`, {
-      headers: { Cookie: 'CF_Authorization=dev' },
+      headers: { Cookie: 'drop_test_admin=1' },
     })
     expect(viewRes.status).toBe(200)
     const body = await viewRes.text()
@@ -396,7 +396,7 @@ describe('public site view', () => {
     await publish(site.id)
 
     const res = await SELF.fetch(`https://drop.test/p/${site.id}`, {
-      headers: { Cookie: 'CF_Authorization=dev' },
+      headers: { Cookie: 'drop_test_admin=1' },
     })
     expect(res.status).toBe(200)
     const body = await res.text()
@@ -413,7 +413,7 @@ describe('share link (short-lived token)', () => {
     const res = await SELF.fetch(`https://drop.test/p/${site.id}?token=${token}`)
     expect(res.status).toBe(200)
     const body = await res.text()
-    // A visitor, so no chrome (the admin bar only appears once Access is verified)
+    // A visitor, so no chrome (the admin bar only appears for the admin)
     expect(body).not.toContain('<header')
     // Pass the received token to the iframe as is (reissuing would allow extending the expiry
     // forever)
@@ -447,7 +447,7 @@ describe('share link (short-lived token)', () => {
     // the URL is more consistent, and since isAdminViewer always returns true in development,
     // checking admin first would make the 410 impossible to reproduce locally
     const asAdmin = await SELF.fetch(`https://drop.test/p/${site.id}?token=${token}`, {
-      headers: { Cookie: 'CF_Authorization=dev' },
+      headers: { Cookie: 'drop_test_admin=1' },
     })
     expect(asAdmin.status).toBe(410)
   })
@@ -548,7 +548,7 @@ describe('source view', () => {
     expect(anon.status).toBe(404)
 
     const admin = await SELF.fetch(`https://drop.test/p/${site.id}/source`, {
-      headers: { Cookie: 'CF_Authorization=dev' },
+      headers: { Cookie: 'drop_test_admin=1' },
     })
     expect(admin.status).toBe(200)
     expect(await admin.text()).toBe('<h1>private source</h1>')
@@ -680,7 +680,7 @@ describe('file replace and restore', () => {
   it('shows the history link in admin chrome only when history exists', async () => {
     const site = await upload('<h1>pill1</h1>', 'restore-pill.html')
     await publish(site.id)
-    const admin = { Cookie: 'CF_Authorization=dev' }
+    const admin = { Cookie: 'drop_test_admin=1' }
     const view = async () =>
       (await SELF.fetch(`https://drop.test/p/${site.id}`, { headers: admin })).text()
 

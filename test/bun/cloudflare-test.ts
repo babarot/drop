@@ -11,7 +11,7 @@ import { Hono } from 'hono'
 import { app } from '../../src/app'
 import { applyMigrations, bunBackend } from '../../src/backend/bun'
 import type { DropEnv } from '../../src/backend/types'
-import { testAuth } from '../../src/middleware/access'
+import { testAuth } from '../../src/middleware/admin'
 
 const raw = new Database(':memory:')
 const migrationsDir = join(import.meta.dirname, '../../migrations')

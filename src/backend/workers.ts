@@ -1,8 +1,8 @@
-// The Workers backend: D1 + R2 + Cloudflare Access (production, wrangler dev and tests)
+// The Workers backend: D1 + R2 + drop's own token (production, wrangler dev and tests)
 
 import type { BatchItem } from 'drizzle-orm/batch'
 import { drizzle } from 'drizzle-orm/d1'
-import { accessAuth, developmentAuth, lockedAuth, testAuth } from '../middleware/access'
+import { developmentAuth, testAuth } from '../middleware/admin'
 import { tokenAuth } from './token-auth'
 import {
   type AuthProvider,
@@ -19,12 +19,8 @@ export interface Env {
   DB: D1Database
   BUCKET: R2Bucket
   ASSETS: Fetcher
-  // Admin authentication: "access" (Cloudflare Access) or "token" (drop's own token). With anything
-  // else, nobody gets in
-  AUTH?: string
-  ACCESS_TEAM_DOMAIN?: string
-  ACCESS_AUD?: string
-  // Secrets for AUTH = "token" (wrangler secret)
+  // Secrets for admin authentication (wrangler secret). Without them, or with them too short,
+  // nobody gets in as the admin
   DROP_ADMIN_TOKEN?: string
   DROP_SESSION_SECRET?: string
   PREVIEW_SECRET: string
@@ -87,20 +83,10 @@ function r2Blobs(bucket: R2Bucket): BlobStore {
 export function authFor(env: Env): AuthProvider {
   if (env.ENVIRONMENT === 'development') return developmentAuth
   if (env.ENVIRONMENT === 'test') return testAuth
-  if (env.AUTH === 'access') {
-    return accessAuth({
-      ACCESS_TEAM_DOMAIN: env.ACCESS_TEAM_DOMAIN ?? '',
-      ACCESS_AUD: env.ACCESS_AUD ?? '',
-    })
-  }
-  if (env.AUTH === 'token') {
-    return tokenAuth({
-      adminToken: env.DROP_ADMIN_TOKEN ?? '',
-      sessionSecret: env.DROP_SESSION_SECRET ?? '',
-    })
-  }
-  // A configuration error. Fail safe: nobody gets in as the admin
-  return lockedAuth
+  return tokenAuth({
+    adminToken: env.DROP_ADMIN_TOKEN ?? '',
+    sessionSecret: env.DROP_SESSION_SECRET ?? '',
+  })
 }
 
 export function workersBackend(env: Env, ctx: WaitUntilCtx): Backend {

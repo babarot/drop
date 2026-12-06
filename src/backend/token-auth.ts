@@ -1,5 +1,5 @@
-// Admin authentication with drop's own token. It replaces Cloudflare Access and is used by
-// Workers with AUTH = "token" and by drop serve (Backend in docs/glossary.md).
+// Admin authentication with drop's own token, used by Workers and by drop serve (Backend in
+// docs/glossary.md).
 //
 // The admin is never decided by where a request comes from (127.0.0.1 and the like): uploaded HTML
 // inside the sandboxed iframe can send requests from the same place, and if treated as the admin
@@ -20,7 +20,7 @@ export const SESSION_COOKIE = 'drop_session'
 // The minimum length of the admin token. A short token can be brute-forced, so it is treated as a
 // configuration error and nobody gets in
 export const MIN_TOKEN_LENGTH = 32
-// There is no Access session, so the admin's View tokens get a fixed expiry (the ADR-002 order of
+// There is no session to follow at an identity provider, so the admin's View tokens get a fixed expiry (the ADR-002 order of
 // "verify the signature first" stays the same)
 const VIEW_SECONDS = 12 * 60 * 60
 const SESSION_SECONDS = 30 * 24 * 60 * 60
