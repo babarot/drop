@@ -1,7 +1,7 @@
 # drop
 
-A local-first home for HTML pages: each folder in a sync directory is a site, served by `drop serve` on the machine
-or by the same app deployed to Cloudflare, which also syncs machines and serves sites on the web.
+A home for HTML pages: each site is a file tree with versions, served by `drop serve` on the machine or by the same app
+deployed to Cloudflare. Clients (the admin app, the CLI) change sites only through the admin API (ADR-011).
 Hono / React SPA (`app/`) / Cloudflare Workers + R2 + D1 with Drizzle, or Bun with SQLite and a folder (`drop serve`).
 
 ## Terminology
@@ -22,7 +22,7 @@ When adding a new concept, update the glossary before the code.
 - `src/` — the Worker (Hono). `routes/api.ts` is the admin API, `routes/view.ts` is public delivery. `app.ts` holds
   all the routes, and the entry point (`index.ts` for Workers) sets up the Backend from `backend/` (the swappable
   parts: D1, R2, Access and so on) and hands it over
-- `cli/` — the sync CLI (Bun. `pnpm cli push` / `pull` / `watch` / `serve`). `serve` runs drop without Cloudflare
+- `cli/` — the CLI (Bun. `pnpm cli serve`). `serve` runs drop without Cloudflare
   (127.0.0.1 only. Authentication is `src/backend/token-auth.ts`). `pnpm build:cli` builds a single binary (`dist/drop`)
 - `app/src/` — the admin SPA (React, under `/sites/`. Protected by Cloudflare Access)
 - `shared/` — definitions imported by both the Worker and the SPA (security settings, menus, theme and so on)
@@ -35,8 +35,8 @@ When adding a new concept, update the glossary before the code.
 - `pnpm typecheck` / `pnpm lint` / `pnpm test` (test builds first, runs vitest on the Workers backend, and then
   runs the same tests on the Bun backend with `pnpm test:bun`. Requires Bun)
 - `pnpm dev` starts it locally (port 8788)
-- `mise run preview` serves this checkout with the Sites in `~/drop` (port 8790, a throwaway data directory) to check a
-  change against real data. It prints the admin login URL
+- `mise run preview` serves this checkout with a throwaway data directory (port 8790) to check a change in the browser.
+  It prints the admin login URL
 
 ## Invariants
 

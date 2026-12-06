@@ -1,14 +1,11 @@
 // Checks drop serve (cli/serve.ts, src/backend/token-auth.ts) over real HTTP. Runs only in the Bun
 // project
 
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { DropClient } from '../../cli/client'
-import { pushSite } from '../../cli/push'
 import { cliTokenPath, type LocalServer, startServer } from '../../cli/serve'
-import { State } from '../../cli/state'
 import { isLocalHost, SESSION_COOKIE } from '../../src/backend/token-auth'
 
 const API = { 'X-Drop-Request': '1' }
@@ -38,21 +35,37 @@ async function login(s: LocalServer): Promise<string> {
   return cookie.split(';')[0] as string
 }
 
-// Create a private Site with an Entry and an image via the CLI's push
+const sha256Hex = async (body: string) =>
+  Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body))),
+    (b) => b.toString(16).padStart(2, '0'),
+  ).join('')
+
+// Create a private Site with an Entry and an image through the admin API with the CLI token
 async function pushDemo(s: LocalServer): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), 'drop-serve-sync-'))
-  mkdirSync(join(dir, 'demo'))
-  writeFileSync(join(dir, 'demo', 'index.html'), '<title>Demo</title><img src="dot.svg">')
-  writeFileSync(join(dir, 'demo', 'dot.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
-  const ctx = {
-    client: new DropClient(s.url, bearer()),
-    state: new State(':memory:'),
-    dir,
-    notify: { warn() {}, clear() {}, info() {} },
-    backupDir: mkdtempSync(join(tmpdir(), 'drop-serve-backup-')),
+  const id = crypto.randomUUID()
+  const files: Record<string, string> = {
+    'index.html': '<title>Demo</title><img src="dot.svg">',
+    'dot.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
   }
-  expect(await pushSite(ctx, 'demo')).toBe('created')
-  return ctx.state.byDir('demo')?.siteId as string
+  const listed = []
+  for (const [path, body] of Object.entries(files)) {
+    const sha256 = await sha256Hex(body)
+    const res = await fetch(`${s.url}/api/sites/${id}/objects/${sha256}`, {
+      method: 'PUT',
+      headers: { ...API, ...bearer() },
+      body,
+    })
+    expect([200, 201]).toContain(res.status)
+    listed.push({ path, sha256, size: new TextEncoder().encode(body).length })
+  }
+  const res = await fetch(`${s.url}/api/sites/${id}/tree`, {
+    method: 'PUT',
+    headers: { ...API, ...bearer(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entry: 'index.html', files: listed, create: { sourceName: 'demo' } }),
+  })
+  expect(res.status).toBe(201)
+  return id
 }
 
 describe('authentication', () => {

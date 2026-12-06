@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it } from 'vitest'
-import { askCredential, detectAuth } from '../../cli/login'
 import { app } from '../../src/app'
 import { applyMigrations, bunBackend } from '../../src/backend/bun'
 import { SESSION_COOKIE, tokenAuth } from '../../src/backend/token-auth'
@@ -148,36 +147,5 @@ describe('the CLI token and misconfiguration', () => {
     const bearer = { Authorization: `Bearer ${short}` }
     expect((await fetch(`${url}/api/sites`, { headers: { ...API, ...bearer } })).status).toBe(503)
     expect((await login(url, short)).status).toBe(503)
-  })
-})
-
-describe('drop login', () => {
-  const answering = (status: number, location?: string) => async (_input: string | URL | Request) =>
-    new Response(null, { status, headers: location ? { Location: location } : {} })
-
-  it('tells Access, the admin token and no authentication apart', async () => {
-    const access = answering(302, 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x')
-    expect(await detectAuth('https://drop.example', access)).toBe('access')
-    expect(await detectAuth('https://drop.example', answering(401))).toBe('token')
-    const open = async () => Response.json({ sites: [], total: 0 })
-    expect(await detectAuth('https://drop.example', open)).toBe('none')
-    await expect(detectAuth('https://drop.example', answering(503))).rejects.toThrow(
-      'no admin authentication configured',
-    )
-  })
-
-  it('detects a real token-authenticated drop', async () => {
-    expect(await detectAuth(start())).toBe('token')
-  })
-
-  it('asks for the credential of the detected kind', async () => {
-    const answers = ['id.access', 'secret']
-    const ask = async () => answers.shift() as string
-    expect(await askCredential('access', ask)).toEqual({
-      kind: 'access',
-      clientId: 'id.access',
-      clientSecret: 'secret',
-    })
-    expect(await askCredential('token', async () => TOKEN)).toEqual({ kind: 'token', token: TOKEN })
   })
 })

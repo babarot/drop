@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-#MISE description="Serve this checkout on localhost with the Sites in a sync directory, to check a change against real data"
+#MISE description="Serve this checkout on localhost with a throwaway data directory, to check a change in the browser"
 #USAGE flag "--port <port>" default="8790" help="Port for drop serve"
-#USAGE flag "--dir <dir>" default="~/drop" help="Sync directory whose Sites are pushed in"
 #
-# Starts drop serve from this checkout with a throwaway data directory, pushes the Sites in --dir
-# into it, and prints the admin login URL. Config, sync state and data all live in a work directory
-# under $TMPDIR, so the real config (~/.config/drop), the sync state of the real remote and the
-# default drop serve data are never touched, and nothing is written into --dir.
-# Folders live on the remote, so every Site shows up unfiled.
+# Starts drop serve from this checkout with a throwaway data directory and prints the admin login
+# URL. The data lives in a work directory under $TMPDIR, so the default drop serve data is never
+# touched. It starts empty: drop Sites into the admin UI to try a change.
 #
 # The work directory is fixed per port and recreated on every start. Removing it on exit alone is
 # not enough: on Ctrl-C mise exits at once and takes this script down while the trap is running.
@@ -17,9 +14,6 @@ set -euo pipefail
 port="${usage_port:-8790}"
 # The port names the work directory removed below, so it must be a plain number
 [[ "$port" =~ ^[0-9]+$ ]] || { echo "preview: invalid --port: $port" >&2; exit 1; }
-dir="${usage_dir:-~/drop}"
-dir="${dir/#\~/$HOME}"
-[[ -d "$dir" ]] || { echo "preview: no such directory: $dir" >&2; exit 1; }
 
 work="${TMPDIR:-/tmp}"
 work="${work%/}/drop-preview-$port"
@@ -37,9 +31,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-mkdir -p "$work/config" "$work/state" "$work/data"
-printf 'remote = "http://127.0.0.1:%s"\ndir = "%s"\n' "$port" "$dir" > "$work/config/config.toml"
-export DROP_CONFIG_DIR="$work/config" DROP_STATE_DIR="$work/state" DROP_DATA_DIR="$work/data"
+mkdir -p "$work/data"
+export DROP_DATA_DIR="$work/data"
 
 pnpm build > "$work/build.log" 2>&1 || { cat "$work/build.log" >&2; exit 1; }
 
@@ -52,11 +45,6 @@ until grep -q '^admin login:' "$work/serve.log"; do
   fi
   sleep 0.2
 done
-
-echo "pushing $dir ..."
-# Drop the per-Site summary (stdout) and show only the notices of what did not go in (a folder with
-# no Entry and the like)
-bun cli/main.ts push 2>&1 >/dev/null | { grep -v ': created the Site$' || true; }
 
 grep '^admin login:' "$work/serve.log"
 echo "Ctrl-C to stop (the data is removed)"

@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Superseded by ADR-011
+
+The sync directory and the sync CLI were removed; Sites are changed through the API.
 
 ## Context
 

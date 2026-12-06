@@ -62,20 +62,6 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 | Commit | コミット | After the Objects are placed in R2, settling the Version and the rows of its Files together in one D1 batch (`commitVersion`, `createSite`, `PUT /api/sites/:id/tree`) |
 | Selection | 選択 | The Sites picked on the admin app's list to act on together (moving them to a Folder). It lives only in the SPA's memory and covers only the Sites in the list shown; it is never stored or sent as a unit (`selection`, `SelectionBar`) |
 
-### Sync
-
-The mechanism by which drop's CLI (`cli/`) exchanges Sites between a directory and drop. It works like a git working
-tree and its remote: the sync directory on each machine is that machine's working tree, and drop (the remote) is the
-shared source of truth.
-
-| Term | Japanese | What it refers to | Name in code |
-|---|---|---|---|
-| Sync directory | 同期ディレクトリ | The one directory the CLI exchanges with drop. Each folder directly under it is one Site (the folder name is the Source name). Single files directly under it are not synced | `dir` in the config (`~/.config/drop/config.toml`) |
-| Push | プッシュ | Uploading the contents of a folder in the sync directory with the Synced version as `base`. If drop has moved ahead, it stops with 409 and overwrites nothing. The resident process (`drop watch`) watches for changes and pushes automatically | `drop push`, `drop watch`, `pushSite` |
-| Pull | プル | Writing the contents of a Site on drop into the sync directory. Done explicitly by the user | `drop pull` |
-| Synced version | 同期済みのバージョン | The Version the folder last matched on drop. Its number, Entry and file list (a hash per Path) are kept in the CLI's state. Used as the `base` of a push, to decide whether anything changed, and as the starting point of a pull's three-way comparison | `syncedVersion`, `syncedEntry`, `syncedTree` |
-| Detached | 外した | A Site taken out of syncing. Deleting its folder detaches it (the Site on drop is not deleted). The next pull does not recreate the folder either | `detached` |
-
 ### Runtime
 
 | Term | Japanese | What it refers to | Name in code |
