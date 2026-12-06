@@ -10,9 +10,21 @@ import type { SiteFilesResponse, SiteMeta } from '../src/types'
 export const CSRF = { 'X-Drop-Request': '1' }
 export const JSON_HEADERS = { ...CSRF, 'Content-Type': 'application/json' }
 
+// Source names are unique, and the storage of a test file is shared by its tests, so the second
+// upload of the same file name in a file gets a numbered name (test-2.html). A name used once keeps
+// its Source name, for the tests that check it
+const usedNames = new Map<string, number>()
+function uniqueFileName(name: string): string {
+  const n = (usedNames.get(name) ?? 0) + 1
+  usedNames.set(name, n)
+  if (n === 1) return name
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? `${name.slice(0, dot)}-${n}${name.slice(dot)}` : `${name}-${n}`
+}
+
 export async function upload(html = '<h1>hello</h1>', name = 'test.html'): Promise<SiteMeta> {
   const form = new FormData()
-  form.append('file', new File([html], name, { type: 'text/html' }))
+  form.append('file', new File([html], uniqueFileName(name), { type: 'text/html' }))
   const res = await SELF.fetch('https://drop.test/api/sites', {
     method: 'POST',
     headers: CSRF,

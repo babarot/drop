@@ -5,7 +5,7 @@ import type { VersionFileMeta } from '../app/src/types'
 const file = (path: string, extra: Partial<VersionFileMeta> = {}): VersionFileMeta => ({
   path,
   objectKey: `k:${path}`,
-  sha256: null,
+  sha256: `h:${path}`,
   size: 1,
   contentType: 'text/plain',
   ...extra,

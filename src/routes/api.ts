@@ -33,6 +33,7 @@ import {
   type NewFile,
   RestoreSourceGoneError,
   SiteExistsError,
+  SourceNameTakenError,
   StaleBaseError,
   siteHasHistory,
 } from '../lib/versions'
@@ -112,7 +113,7 @@ function toFileMetas(rows: NewFile[]): VersionFileMeta[] {
   return rows.map((f) => ({
     path: f.path,
     objectKey: f.objectKey,
-    sha256: f.sha256 ?? null,
+    sha256: f.sha256,
     size: f.size,
     contentType: f.contentType,
   }))
@@ -146,7 +147,12 @@ async function parseHtmlUpload(c: DropContext): Promise<HtmlUpload> {
     return { error: 'only HTML files are accepted', status: 400 }
   }
 
-  const sourceName = file.name.replace(/\.html?$/i, '') || 'untitled'
+  // The Source name is the file name without its extension, unless one is given
+  const given = form.get('sourceName')
+  const sourceName =
+    typeof given === 'string' && given.trim() !== ''
+      ? given.trim()
+      : file.name.replace(/\.html?$/i, '') || 'untitled'
   const title = (await extractHtmlTitle(file)) ?? sourceName
 
   return { file, sourceName, title, form }
@@ -177,14 +183,29 @@ api.post('/sites', async (c) => {
   const folderId = await resolveFolder(c.var.backend, upload.form.get('folderId'))
   if (folderId === undefined) return c.json({ error: 'folder not found' }, 400)
 
+  // Check the name before writing the object, so a taken name leaves nothing behind
+  const db = c.var.backend.db.orm
+  const [taken] = await db
+    .select({ id: sites.id })
+    .from(sites)
+    .where(eq(sites.sourceName, upload.sourceName))
+  if (taken) return c.json({ error: 'source name already exists' }, 409)
+
   const id = crypto.randomUUID()
   const entry = await putEntry(c.var.backend, id, ENTRY_PATH, upload.file)
-  const row = await createSite(
-    c.var.backend,
-    { id, sourceName: upload.sourceName, folderId },
-    { entryPath: ENTRY_PATH, files: [entry], title: upload.title },
-  )
-  return c.json(toMeta(row, false, 1), 201)
+  try {
+    const row = await createSite(
+      c.var.backend,
+      { id, sourceName: upload.sourceName, folderId },
+      { entryPath: ENTRY_PATH, files: [entry], title: upload.title },
+    )
+    return c.json(toMeta(row, false, 1), 201)
+  } catch (e) {
+    if (!(e instanceof SourceNameTakenError)) throw e
+    // Taken between the check and the commit. The id is new, so its object belongs to no Site
+    c.var.backend.defer(deleteSiteObjects(c.var.backend, id))
+    return c.json({ error: 'source name already exists' }, 409)
+  }
 })
 
 // The query before sending: returns the hashes of objects the Site does not have. Accepted even
@@ -298,6 +319,9 @@ api.put('/sites/:id/tree', async (c) => {
       return c.json(toMeta(created, false, 1), 201)
     } catch (e) {
       if (e instanceof SiteExistsError) return c.json({ error: 'site already exists' }, 409)
+      if (e instanceof SourceNameTakenError) {
+        return c.json({ error: 'source name already exists' }, 409)
+      }
       throw e
     }
   }

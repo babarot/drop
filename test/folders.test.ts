@@ -1,21 +1,10 @@
 import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { FolderMeta, SiteMeta } from '../src/types'
+import { upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 const JSON_HEADERS = { ...CSRF, 'Content-Type': 'application/json' }
-
-async function upload(html = '<h1>hello</h1>', name = 'test.html'): Promise<SiteMeta> {
-  const form = new FormData()
-  form.append('file', new File([html], name, { type: 'text/html' }))
-  const res = await SELF.fetch('https://drop.test/api/sites', {
-    method: 'POST',
-    headers: CSRF,
-    body: form,
-  })
-  expect(res.status).toBe(201)
-  return res.json()
-}
 
 async function createFolder(name: string): Promise<FolderMeta> {
   const res = await SELF.fetch('https://drop.test/api/folders', {

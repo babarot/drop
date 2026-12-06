@@ -6,22 +6,11 @@ import { IFRAME_SANDBOX, RAW_SANDBOX_CSP } from '../shared/security'
 import { accentHex, dropTokensCss, themeCss } from '../shared/theme'
 import { createViewToken, SHARE_TTL_SECONDS } from '../src/lib/view-token'
 import type { SiteMeta, VersionMeta } from '../src/types'
+import { upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 // Same values as the miniflare bindings in vitest.config.ts
 const SECRET = 'test-preview-secret'
-
-async function upload(html = '<h1>hello</h1>', name = 'test.html'): Promise<SiteMeta> {
-  const form = new FormData()
-  form.append('file', new File([html], name, { type: 'text/html' }))
-  const res = await SELF.fetch('https://drop.test/api/sites', {
-    method: 'POST',
-    headers: CSRF,
-    body: form,
-  })
-  expect(res.status).toBe(201)
-  return res.json()
-}
 
 async function publish(id: string): Promise<SiteMeta> {
   const res = await SELF.fetch(`https://drop.test/api/sites/${id}`, {
@@ -809,10 +798,10 @@ describe('file replace and restore', () => {
     expect(del.status).toBe(204)
 
     // R2 cleanup runs in waitUntil (async), so poll until it finishes
-    let left = await env.BUCKET.list({ prefix: `versions/${site.id}/` })
+    let left = await env.BUCKET.list({ prefix: `sites/${site.id}/objects/` })
     for (let i = 0; i < 20 && left.objects.length > 0; i++) {
       await new Promise((r) => setTimeout(r, 50))
-      left = await env.BUCKET.list({ prefix: `versions/${site.id}/` })
+      left = await env.BUCKET.list({ prefix: `sites/${site.id}/objects/` })
     }
     expect(left.objects.length).toBe(0)
 

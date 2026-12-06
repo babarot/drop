@@ -63,15 +63,30 @@ export async function findSitesBySourceName(sourceName: string): Promise<SiteMet
   return body.sites
 }
 
+// The first Source name not taken by another Site: the name itself, then name-2, name-3 and so on.
+// Source names are unique, so a new Site made from a dropped name that is already taken (the user
+// chose "create new") gets the next free one
+export async function freeSourceName(name: string): Promise<string> {
+  for (let n = 1; ; n++) {
+    const candidate = n === 1 ? name : `${name}-${n}`
+    if ((await findSitesBySourceName(candidate)).length === 0) return candidate
+  }
+}
+
 export async function getSite(id: string): Promise<SiteMeta> {
   const res = await ensureOk(await fetch(`/api/sites/${id}`, { headers }))
   return res.json()
 }
 
-export async function uploadSite(file: File, folderId?: string): Promise<SiteMeta> {
+export async function uploadSite(
+  file: File,
+  folderId?: string,
+  sourceName?: string,
+): Promise<SiteMeta> {
   const form = new FormData()
   form.append('file', file)
   if (folderId) form.append('folderId', folderId)
+  if (sourceName) form.append('sourceName', sourceName)
   const res = await ensureOk(await fetch('/api/sites', { method: 'POST', headers, body: form }))
   return res.json()
 }

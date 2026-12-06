@@ -2,24 +2,11 @@ import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import { RAW_SANDBOX_CSP } from '../shared/security'
 import { decodeFilePath, fileHeaders } from '../src/lib/delivery'
-import type { SiteMeta } from '../src/types'
-import { addFile } from './helpers'
+import { addFile, upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 const ADMIN = { Cookie: 'drop_test_admin=1' }
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
-
-async function upload(html: string, name: string): Promise<SiteMeta> {
-  const form = new FormData()
-  form.append('file', new File([html], name, { type: 'text/html' }))
-  const res = await SELF.fetch('https://drop.test/api/sites', {
-    method: 'POST',
-    headers: CSRF,
-    body: form,
-  })
-  expect(res.status).toBe(201)
-  return res.json()
-}
 
 async function publish(id: string): Promise<void> {
   const res = await SELF.fetch(`https://drop.test/api/sites/${id}`, {

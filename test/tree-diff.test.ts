@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { canLineDiff, compareTrees, MAX_DIFF_SIZE } from '../app/src/lib/tree-diff'
 import type { VersionFileMeta, VersionFilesResponse } from '../app/src/types'
 
-const file = (path: string, objectKey: string, extra: Partial<VersionFileMeta> = {}) => ({
+// The objectKey stands for the content: the same key means the same sha256
+const file = (
+  path: string,
+  objectKey: string,
+  extra: Partial<VersionFileMeta> = {},
+): VersionFileMeta => ({
   path,
   objectKey,
-  sha256: null,
+  sha256: objectKey,
   size: 1,
   contentType: path.endsWith('.html') ? 'text/html' : 'application/octet-stream',
   ...extra,
@@ -39,23 +44,6 @@ describe('compareTrees', () => {
     const edited = changes.find((c) => c.path === 'edited.js')
     expect(edited?.current?.objectKey).toBe('k4')
     expect(edited?.selected?.objectKey).toBe('k5')
-  })
-
-  it('treats equal sha256 under different keys as unchanged, but not two null hashes', () => {
-    const h = 'a'.repeat(64)
-    const current = tree('index.html', [
-      file('index.html', 'versions/x/1.html'),
-      file('a.css', 'assets/x/a.css', { sha256: h }),
-    ])
-    const selected = tree('index.html', [
-      file('index.html', 'sites/x/objects/b'),
-      file('a.css', `sites/x/objects/${h}`, { sha256: h }),
-    ])
-    const { changes } = compareTrees(current, selected)
-    expect(changes.map((c) => [c.path, c.status])).toEqual([
-      ['a.css', 'same'],
-      ['index.html', 'changed'],
-    ])
   })
 
   it('reports an entry change', () => {

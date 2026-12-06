@@ -4,9 +4,10 @@ export const sites = sqliteTable('sites', {
   id: text('id').primaryKey(),
   // title: a label for humans. Always derived from the current content (<title> tag ?? sourceName)
   title: text('title').notNull(),
-  // sourceName: an identifier from the dropped file's name (without extension).
-  // Used to match re-drops and as the download name, and unchanged by a replace
-  sourceName: text('source_name').notNull().default(''),
+  // sourceName: the Site's name, unique across Sites. Taken from the dropped file's name (without
+  // extension) unless given. Used to match re-drops, to name a Site in the CLI and as the download
+  // name, and unchanged by a replace
+  sourceName: text('source_name').notNull().unique(),
   size: integer('size').notNull(),
   published: integer('published').notNull().default(0),
   createdAt: text('created_at').notNull(),
@@ -59,8 +60,8 @@ export const versionFiles = sqliteTable(
     // The value the server determined from the Path's extension
     contentType: text('content_type').notNull(),
     size: integer('size').notNull(),
-    // Only new uploads have it. Backfilled rows and rows from the old API are NULL
-    sha256: text('sha256'),
+    // The content address of the Object (object_key is derived from it)
+    sha256: text('sha256').notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.siteId, t.version, t.path] }),

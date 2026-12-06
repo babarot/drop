@@ -1,21 +1,8 @@
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { SiteMeta } from '../src/types'
-import { addFile, patchTree } from './helpers'
+import { addFile, patchTree, upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
-
-async function upload(html: string, name: string): Promise<SiteMeta> {
-  const form = new FormData()
-  form.append('file', new File([html], name, { type: 'text/html' }))
-  const res = await SELF.fetch('https://drop.test/api/sites', {
-    method: 'POST',
-    headers: CSRF,
-    body: form,
-  })
-  expect(res.status).toBe(201)
-  return res.json()
-}
 
 async function publish(id: string): Promise<void> {
   const res = await SELF.fetch(`https://drop.test/api/sites/${id}`, {
@@ -130,14 +117,14 @@ describe('version_files', () => {
   it('restores by pointing at the old tree, without copying objects in R2', async () => {
     const site = await upload('<h1>v1</h1>', 'restore-tree.html')
     await replace(site.id, '<h1>v2</h1>')
-    const listed = await env.BUCKET.list({ prefix: `versions/${site.id}/` })
+    const listed = await env.BUCKET.list({ prefix: `sites/${site.id}/objects/` })
 
     await restore(site.id, 1)
     const rows = await fileRows(site.id)
     const key = (v: number) =>
       rows.find((r) => r.version === v && r.path === 'index.html')?.object_key
     expect(key(3)).toBe(key(1))
-    expect((await env.BUCKET.list({ prefix: `versions/${site.id}/` })).objects.length).toBe(
+    expect((await env.BUCKET.list({ prefix: `sites/${site.id}/objects/` })).objects.length).toBe(
       listed.objects.length,
     )
 
@@ -197,18 +184,6 @@ describe('pruning shared objects', () => {
 })
 
 describe('file tree serving', () => {
-  // In phase 2 there is no API to create directories, so add rows directly to check
-  async function addFile(id: string, path: string, html: string): Promise<void> {
-    const key = `versions/${id}/${crypto.randomUUID()}.html`
-    await env.BUCKET.put(key, html)
-    await env.DB.prepare(
-      `INSERT INTO version_files (site_id, version, path, object_key, content_type, size)
-       SELECT site_id, max(version), ?, ?, 'text/html', ? FROM versions WHERE site_id = ?`,
-    )
-      .bind(path, key, html.length, id)
-      .run()
-  }
-
   it('moves a directory without a trailing slash to the slashed url, keeping the prefix and query', async () => {
     const site = await upload('<h1>root</h1>', 'dirs.html')
     await addFile(site.id, 'about/index.html', '<h1>about</h1>')

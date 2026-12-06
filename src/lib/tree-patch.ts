@@ -1,8 +1,6 @@
 // Changes to the current tree (PATCH /api/sites/:id/tree. ADR-004).
 // Instead of sending the whole tree again, the client sends only the Paths to add, replace or
-// delete, and the Entry.
-// Objects under old keys (versions/, assets/) have no content address, so the client cannot point
-// at them again. The server carries over the object_key of the base version's rows as is
+// delete, and the Entry. The server carries over the rows of the base version it does not touch
 
 import {
   contentTypeOf,

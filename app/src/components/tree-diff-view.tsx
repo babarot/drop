@@ -13,8 +13,6 @@ type DiffParts = ReturnType<typeof diffLines>
 // do
 function DiffView({ parts }: { parts: DiffParts }) {
   if (parts.every((p) => !p.added && !p.removed)) {
-    // When a legacy key and a new key hold the same content (keys cannot be compared, so it is
-    // listed as changed)
     return <p className="dialog-note">This file's content is the same as in the current version</p>
   }
   // key is a running number across the whole diff (when parts changes, the whole component is

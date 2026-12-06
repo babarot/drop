@@ -17,11 +17,7 @@ export interface TreeComparison {
   entryChanged: { from: string; to: string } | null
 }
 
-// The same key means the same content (content-addressed or legacy key). Legacy-key rows have a
-// null sha256, so hashes are compared only when both sides have one. Even if a legacy key and a new
-// key hold the same content, the body is not fetched to confirm it (it shows as changed)
-const sameContent = (a: VersionFileMeta, b: VersionFileMeta): boolean =>
-  a.objectKey === b.objectKey || (a.sha256 !== null && a.sha256 === b.sha256)
+const sameContent = (a: VersionFileMeta, b: VersionFileMeta): boolean => a.sha256 === b.sha256
 
 const byPath = (tree: VersionFilesResponse) => new Map(tree.files.map((f) => [f.path, f]))
 

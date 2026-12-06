@@ -47,11 +47,9 @@ export interface VersionListResponse {
 // One file of a version (GET /api/sites/:id/versions/:v/files)
 export interface VersionFileMeta {
   path: string
-  // The same key means the same content (for content addresses and old keys alike). Used for
-  // comparison
+  // The same key means the same content. Used for comparison
   objectKey: string
-  // null for rows with an old key
-  sha256: string | null
+  sha256: string
   size: number
   contentType: string
 }

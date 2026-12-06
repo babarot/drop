@@ -21,6 +21,7 @@ import {
   deleteSite,
   fetchShareLink,
   findSitesBySourceName,
+  freeSourceName,
   getSite,
   listFolders,
   listSites,
@@ -204,7 +205,10 @@ export function App() {
       const intoFolder = typeof folder === 'string' && folder !== 'unfiled' ? folder : undefined
       return runUpload(
         key,
-        () => (target ? replaceSiteFile(target.id, file) : uploadSite(file, intoFolder)),
+        async () =>
+          target
+            ? replaceSiteFile(target.id, file)
+            : uploadSite(file, intoFolder, await freeSourceName(sourceNameOf(file))),
         target ? 'update failed' : 'upload failed',
       )
     },
@@ -233,11 +237,16 @@ export function App() {
       const intoFolder = typeof folder === 'string' && folder !== 'unfiled' ? folder : undefined
       return runUpload(
         key,
-        () =>
+        async () =>
           sendTree(
             target
               ? { siteId: target.id }
-              : { create: { sourceName: draft.sourceName, folderId: intoFolder } },
+              : {
+                  create: {
+                    sourceName: await freeSourceName(draft.sourceName),
+                    folderId: intoFolder,
+                  },
+                },
             draft.entry as string,
             draft.files,
             (message) => patchUpload(key, { message }),

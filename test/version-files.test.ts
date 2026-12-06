@@ -35,7 +35,7 @@ async function sendTree(
     body: JSON.stringify({
       entry,
       files: listed,
-      create: create ? { sourceName: 'files' } : undefined,
+      create: create ? { sourceName: `files-${id}` } : undefined,
     }),
   })
   expect(res.status).toBe(create ? 201 : 200)

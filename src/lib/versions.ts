@@ -2,9 +2,9 @@ import { and, count, desc, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { Backend, Db } from '../backend/types'
 import { type SiteRow, sites, versionFiles, versions } from '../db/schema'
 import { MAX_VERSIONS } from '../types'
-import { isNotNullViolation, isUniqueViolation } from './db-errors'
+import { isNotNullViolation, isUniqueViolation, isUniqueViolationOn } from './db-errors'
 import { deleteUnreferenced } from './files'
-import { assetPrefix, objectPrefix, versionPrefix } from './r2'
+import { objectPrefix } from './r2'
 
 // Extract the text of the first <title> in an HTML body. null if there is none.
 // HTMLRewriter streams, so the collected value is read only after the transformed Response has
@@ -48,7 +48,7 @@ export interface NewFile {
   objectKey: string
   contentType: string
   size: number
-  sha256: string | null
+  sha256: string
 }
 
 // The content of a new version. files is that version's whole tree, and entryPath is a Page in it
@@ -232,6 +232,13 @@ export class SiteExistsError extends Error {
   }
 }
 
+// Another Site already has the Source name (Source names are unique)
+export class SourceNameTakenError extends Error {
+  constructor() {
+    super('source name already exists')
+  }
+}
+
 // Create a new Site together with its v1 tree. The sites row and v1 (metadata and file tree) are
 // created in the same batch
 export async function createSite(
@@ -267,18 +274,17 @@ export async function createSite(
       insertFiles(db, init.id, next.files, sql`1`),
     ])
   } catch (e) {
+    if (isUniqueViolationOn(e, 'sites.source_name')) throw new SourceNameTakenError()
     if (isUniqueViolation(e)) throw new SiteExistsError()
     throw e
   }
   return row
 }
 
-// Delete all of a site's objects: content-addressed objects, every version object and every asset.
-// Every key version_files points at lives under one of these 3 prefixes, so listing finds them.
+// Delete all of a site's objects. Every key version_files points at lives under the Site's
+// prefix, so listing it finds them.
 export async function deleteSiteObjects(backend: Backend, id: string): Promise<void> {
   const keys: string[] = []
-  for (const prefix of [objectPrefix(id), versionPrefix(id), assetPrefix(id)]) {
-    for await (const o of backend.blobs.list(prefix)) keys.push(o.key)
-  }
+  for await (const o of backend.blobs.list(objectPrefix(id))) keys.push(o.key)
   await backend.blobs.delete(keys)
 }

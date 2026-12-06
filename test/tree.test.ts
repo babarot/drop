@@ -2,7 +2,7 @@ import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import { MAX_FILE_SIZE, MAX_FILES } from '../shared/files'
 import type { SiteMeta } from '../src/types'
-import { patchTree } from './helpers'
+import { patchTree, upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 const JSON_HEADERS = { ...CSRF, 'Content-Type': 'application/json' }
@@ -54,7 +54,7 @@ function commit(id: string, body: unknown): Promise<Response> {
 
 async function createTree(entry: string, files: TreeFile[]): Promise<SiteMeta> {
   const id = crypto.randomUUID()
-  const res = await sendTree(id, entry, files, { sourceName: 'archive' })
+  const res = await sendTree(id, entry, files, { sourceName: `archive-${id}` })
   expect(res.status).toBe(201)
   return res.json()
 }
@@ -74,18 +74,6 @@ async function restore(id: string, version: number): Promise<Response> {
     headers: JSON_HEADERS,
     body: JSON.stringify({ version }),
   })
-}
-
-async function upload(html: string, name: string): Promise<SiteMeta> {
-  const form = new FormData()
-  form.append('file', new File([html], name, { type: 'text/html' }))
-  const res = await SELF.fetch('https://drop.test/api/sites', {
-    method: 'POST',
-    headers: CSRF,
-    body: form,
-  })
-  expect(res.status).toBe(201)
-  return res.json()
 }
 
 async function replace(id: string, html: string): Promise<Response> {
@@ -196,7 +184,7 @@ describe('PUT /api/sites/:id/tree', () => {
       { path: 'about/index.html', body: page('About') },
     ])
     expect(site.title).toBe('Archive')
-    expect(site.sourceName).toBe('archive')
+    expect(site.sourceName).toBe(`archive-${site.id}`)
     expect(site.published).toBe(false)
 
     const files = await rows(site.id)
@@ -246,6 +234,29 @@ describe('PUT /api/sites/:id/tree', () => {
       },
     )
     expect(again.status).toBe(409)
+  })
+
+  it('answers 409 when create takes a Source name another Site has', async () => {
+    const site = await createTree('index.html', [{ path: 'index.html', body: page('First') }])
+    const taken = await sendTree(
+      crypto.randomUUID(),
+      'index.html',
+      [{ path: 'index.html', body: page('Second') }],
+      { sourceName: site.sourceName },
+    )
+    expect(taken.status).toBe(409)
+    expect(await taken.json()).toEqual({ error: 'source name already exists' })
+
+    // POST /sites takes the name from the file, or from the sourceName field
+    const form = new FormData()
+    form.append('file', new File([page('Third')], 'other.html', { type: 'text/html' }))
+    form.append('sourceName', site.sourceName)
+    const posted = await SELF.fetch('https://drop.test/api/sites', {
+      method: 'POST',
+      headers: CSRF,
+      body: form,
+    })
+    expect(posted.status).toBe(409)
   })
 
   it('rejects invalid trees with 400', async () => {

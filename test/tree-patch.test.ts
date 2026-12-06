@@ -47,7 +47,7 @@ async function createTree(entry: string, files: Record<string, string>): Promise
   const res = await SELF.fetch(`https://drop.test/api/sites/${id}/tree`, {
     method: 'PUT',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ entry, files: listed, create: { sourceName: 'patch' } }),
+    body: JSON.stringify({ entry, files: listed, create: { sourceName: `patch-${id}` } }),
   })
   expect(res.status).toBe(201)
   return id
@@ -194,34 +194,6 @@ describe('PATCH /api/sites/:id/tree', () => {
   it('answers 404 for a missing site', async () => {
     const res = await patch('00000000-0000-4000-8000-000000000000', { base: 1, delete: [] })
     expect(res.status).toBe(404)
-  })
-})
-
-describe('PATCH /api/sites/:id/tree on legacy data', () => {
-  // Rows under legacy keys (assets/, versions/) have no sha256 and cannot be resent with PUT /tree
-  async function addLegacy(id: string, path: string, body: string, contentType: string) {
-    const key = `assets/${id}/${crypto.randomUUID()}`
-    await env.BUCKET.put(key, body)
-    await env.DB.prepare(
-      `INSERT INTO version_files (site_id, version, path, object_key, content_type, size)
-       SELECT site_id, max(version), ?, ?, ?, ? FROM versions WHERE site_id = ?`,
-    )
-      .bind(path, key, contentType, size(body), id)
-      .run()
-    return key
-  }
-
-  it('keeps legacy object keys of the files it does not touch', async () => {
-    const id = await createTree('index.html', { 'index.html': 'x' })
-    const key = await addLegacy(id, 'old.css', 'old', 'text/css')
-    const res = await patch(id, { base: 1, put: [await stage(id, 'new.css', 'new')] })
-    expect(res.status).toBe(200)
-    const t = await current(id)
-    expect(t.files.find((f) => f.path === 'old.css')?.objectKey).toBe(key)
-    const old = await SELF.fetch(`https://drop.test/api/sites/${id}/versions/2/files/old.css`, {
-      headers: CSRF,
-    })
-    expect(await old.text()).toBe('old')
   })
 })
 
