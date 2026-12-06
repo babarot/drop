@@ -7,6 +7,8 @@
 // and the admin app should not carry zod for it.
 
 import type {
+  ApproveRequest,
+  ApproveResponse,
   FolderListResponse,
   FolderMeta,
   HistoryBaseResponse,
@@ -18,6 +20,8 @@ import type {
   SiteListResponse,
   SiteMeta,
   SitePatch,
+  TokenExchangeResponse,
+  TokenListResponse,
   TreeFile,
   TreePatch,
   TreePut,
@@ -238,6 +242,22 @@ export function createClient(opts: ClientOptions = {}) {
     async deleteFolder(id: string): Promise<void> {
       await request(`/folders/${id}`, { method: 'DELETE' })
     },
+
+    // ---- Client tokens and the browser login (ADR-017)
+
+    listTokens: (): Promise<TokenListResponse> => json('/tokens'),
+
+    async deleteToken(id: string): Promise<void> {
+      await request(`/tokens/${id}`, { method: 'DELETE' })
+    },
+
+    // The admin app approves a client waiting on 127.0.0.1 (browser session only)
+    approveLogin: (body: ApproveRequest): Promise<ApproveResponse> =>
+      send('POST', '/auth/approve', body),
+
+    // The client trades the one-time code and its verifier for its token (no credential)
+    exchangeCode: (code: string, verifier: string): Promise<TokenExchangeResponse> =>
+      send('POST', '/auth/token', { code, verifier }),
   }
   return client
 }

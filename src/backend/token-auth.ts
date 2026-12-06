@@ -83,13 +83,24 @@ function sameOrigin(c: DropContext): boolean {
   return origin !== undefined && origin === new URL(c.req.url).origin
 }
 
-const LOGIN_PAGE = (message: string) => `<!doctype html>
+// Where to go after the login: a page of the admin app (the approval page of a client's login, which
+// sent the browser here). Anything else, another origin in particular, goes to /sites
+export function safeNext(next: unknown): string {
+  return typeof next === 'string' && /^\/sites([/?]|$)/.test(next) && !next.includes('\\')
+    ? next
+    : '/sites'
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)
+
+const LOGIN_PAGE = (message: string, next = '/sites') => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>drop</title>
 <style>body{font:15px/1.6 system-ui,sans-serif;max-width:360px;margin:15vh auto;padding:0 16px}
 input,button{font:inherit;width:100%;box-sizing:border-box;padding:8px;margin-top:8px}
 p{color:#b00}</style></head><body>
-<form method="post" action="/login"><label for="token">Admin token</label>
+<form method="post" action="/login"><input type="hidden" name="next" value="${escapeHtml(next)}">
+<label for="token">Admin token</label>
 <input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
 <button type="submit">Log in</button></form>${message === '' ? '' : `<p>${message}</p>`}
 </body></html>`
@@ -119,7 +130,7 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
 
   const session = (c: DropContext) =>
     configured ? verifySession(secrets.sessionSecret, getCookie(c, SESSION_COOKIE)) : null
-  const startSession = async (c: DropContext) => {
+  const startSession = async (c: DropContext, next: string) => {
     const exp = now() + SESSION_SECONDS
     setCookie(c, SESSION_COOKIE, await sessionValue(secrets.sessionSecret, exp), {
       httpOnly: true,
@@ -130,7 +141,7 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
     })
     c.header('Cache-Control', 'no-store')
     c.header('Referrer-Policy', 'no-referrer')
-    return c.redirect('/sites', 302)
+    return c.redirect(next, 302)
   }
 
   return {
@@ -154,24 +165,26 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
     },
     async loginPage(c) {
       if (!configured) return page(c, LOGIN_PAGE('The admin token is not configured'), 503)
+      const next = safeNext(c.req.query('next'))
       const code = c.req.query('code')
       if (code !== undefined && opts.loginCodes) {
         const until = codes.get(code)
         codes.delete(code)
-        if (until !== undefined && until >= Date.now()) return startSession(c)
-        return page(c, LOGIN_PAGE('This login URL cannot be used'), 403)
+        if (until !== undefined && until >= Date.now()) return startSession(c, next)
+        return page(c, LOGIN_PAGE('This login URL cannot be used', next), 403)
       }
-      return page(c, LOGIN_PAGE(''), 200)
+      return page(c, LOGIN_PAGE('', next), 200)
     },
     async loginSubmit(c) {
       if (!configured) return page(c, LOGIN_PAGE('The admin token is not configured'), 503)
       if (!sameOrigin(c)) return c.text('forbidden', 403)
       const form = await c.req.formData().catch(() => null)
       const token = form?.get('token')
+      const next = safeNext(form?.get('next'))
       if (typeof token !== 'string' || !sameText(token, secrets.adminToken)) {
-        return page(c, LOGIN_PAGE('Wrong token'), 401)
+        return page(c, LOGIN_PAGE('Wrong token', next), 401)
       }
-      return startSession(c)
+      return startSession(c, next)
     },
     async logout(c) {
       if (!sameOrigin(c)) return c.text('forbidden', 403)

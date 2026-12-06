@@ -17,6 +17,7 @@ import { SelectionBar } from './components/selection-bar'
 import { SiteList } from './components/site-list'
 import { ThemeToggle } from './components/theme-toggle'
 import { Toast } from './components/toast'
+import { TokensDialog } from './components/tokens-dialog'
 import { UploadQueue } from './components/upload-queue'
 import { VersionHistory } from './components/version-history'
 import type { FolderSelection, ToastState } from './types'
@@ -36,6 +37,7 @@ export function App() {
   // 0 sites / No sites yet flashes right after a reload
   const [loaded, setLoaded] = useState(false)
   const [query, setQuery] = useState('')
+  const [tokensOpen, setTokensOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
   const [historySite, setHistorySite] = useState<SiteMeta | null>(null)
@@ -216,7 +218,10 @@ export function App() {
             </h1>
             {loaded && <span className="count">{total} sites</span>}
             <ThemeToggle />
-            <BrandMenu onCopied={() => setToast({ message: 'Copied the prompt' })} />
+            <BrandMenu
+              onCopied={() => setToast({ message: 'Copied the prompt' })}
+              onTokens={() => setTokensOpen(true)}
+            />
           </div>
 
           <Dropzone onDrop={handleDropPayload} uploading={uploading} />
@@ -353,6 +358,8 @@ export function App() {
           onCancel={() => setMoveSites(null)}
         />
       )}
+
+      {tokensOpen && <TokensDialog onClose={() => setTokensOpen(false)} />}
 
       {marquee && (
         <div

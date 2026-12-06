@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 interface Props {
   onCopied: () => void
+  onTokens: () => void
 }
 
 // Instructions to paste into an AI tool. The llms.txt URL is the substance, so instead of
@@ -11,9 +12,9 @@ interface Props {
 const promptText = () =>
   `Generate a single-file HTML following the conventions in ${location.origin}/llms.txt.`
 
-// General-purpose menu in the brand bar. For now it only has AI generation items (copying the
-// prompt and showing the conventions), but it is meant to grow into the place for app-wide items
-export function BrandMenu({ onCopied }: Props) {
+// General-purpose menu in the brand bar: the AI generation items (copying the prompt and showing
+// the conventions) and the client tokens
+export function BrandMenu({ onCopied, onTokens }: Props) {
   const menuRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
 
@@ -70,6 +71,17 @@ export function BrandMenu({ onCopied }: Props) {
           >
             view llms.txt
           </a>
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setOpen(false)
+              onTokens()
+            }}
+          >
+            client tokens…
+          </button>
         </div>
       )}
     </div>

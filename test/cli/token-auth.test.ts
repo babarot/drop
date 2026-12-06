@@ -102,6 +102,33 @@ describe('browser login', () => {
     )
   })
 
+  it('returns to the admin app page that sent the browser to the login, and nowhere else', async () => {
+    const url = start()
+    const form = await (
+      await fetch(`${url}/login?next=${encodeURIComponent('/sites/authorize?port=1')}`)
+    ).text()
+    expect(form).toContain('value="/sites/authorize?port=1"')
+    const post = (next: string) =>
+      fetch(`${url}/login`, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { Origin: url, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: TOKEN, next }),
+      })
+    expect((await post('/sites/authorize?port=1')).headers.get('Location')).toBe(
+      '/sites/authorize?port=1',
+    )
+    for (const next of [
+      'https://evil.example',
+      '//evil.example',
+      '/sitesx',
+      '/sites\\@evil',
+      '/api/x',
+    ]) {
+      expect((await post(next)).headers.get('Location'), next).toBe('/sites')
+    }
+  })
+
   it('refuses a login or logout posted from another origin', async () => {
     const url = start()
     expect((await login(url, TOKEN, 'https://evil.example')).status).toBe(403)

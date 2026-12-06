@@ -11,9 +11,13 @@ export { ApiError, StaleBaseError } from '../../shared/client'
 export const client = createClient({
   onUnauthorized() {
     // Read it from globalThis so it also type-checks under the test types (which lack the DOM)
-    ;(globalThis as unknown as { location: { assign(url: string): void } }).location.assign(
-      '/login',
-    )
+    // and come back here after the login (the approval page of a client's login in particular)
+    const loc = (
+      globalThis as unknown as {
+        location: { assign(url: string): void; pathname: string; search: string }
+      }
+    ).location
+    loc.assign(`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`)
   },
 })
 
