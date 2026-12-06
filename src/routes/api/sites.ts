@@ -7,14 +7,9 @@ import { type DropEnv, readBlob } from '../../backend/types'
 import { folders, type SiteRow, sites, versionFiles, versions } from '../../db/schema'
 import { ENTRY_PATH } from '../../lib/delivery'
 import { findFile } from '../../lib/files'
-import {
-  createSite,
-  deleteSiteObjects,
-  SourceNameTakenError,
-  siteHasHistory,
-} from '../../lib/versions'
+import { createSite, deleteSiteObjects, SourceNameTakenError } from '../../lib/versions'
 import { hasScope, need } from '../../middleware/scope'
-import { parseHtmlUpload, putEntry, readBody, resolveFolder, toMeta } from './helpers'
+import { currentMeta, parseHtmlUpload, putEntry, readBody, resolveFolder, toMeta } from './helpers'
 
 export const siteRoutes = new Hono<DropEnv>()
 
@@ -90,7 +85,7 @@ siteRoutes.get('/sites', need('read'), async (c) => {
   return c.json({
     sites: rows.map((row) => {
       const v = countMap.get(row.id)
-      return toMeta(row, (v?.value ?? 0) > 1, v?.latest ?? undefined)
+      return toMeta(row, (v?.value ?? 0) > 1, v?.latest ?? 0)
     }),
     total: totalRow?.value ?? 0,
   })
@@ -103,7 +98,7 @@ siteRoutes.get('/sites/:id', need('read'), async (c) => {
     .from(sites)
     .where(eq(sites.id, c.req.param('id')))
   if (!row) return c.json({ error: 'not found' }, 404)
-  return c.json(toMeta(row, await siteHasHistory(c.var.backend, row)))
+  return c.json(await currentMeta(c.var.backend, row))
 })
 
 // Download for getting the original back. It sits behind the admin API rather than on the public raw
@@ -161,7 +156,7 @@ siteRoutes.patch('/sites/:id', need('write'), async (c) => {
     .where(eq(sites.id, c.req.param('id')))
     .returning()
   if (!row) return c.json({ error: 'not found' }, 404)
-  return c.json(toMeta(row, await siteHasHistory(c.var.backend, row)))
+  return c.json(await currentMeta(c.var.backend, row))
 })
 
 siteRoutes.delete('/sites/:id', need('delete'), async (c) => {

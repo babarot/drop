@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { VersionMeta } from '../shared/api'
 import { RAW_SANDBOX_CSP } from '../shared/security'
 import { createViewToken, createViewTokenUntil, SHARE_TTL_SECONDS } from '../src/lib/view-token'
+import { latestBase } from './helpers'
 
 // The fixed history preview route /p/:id/h/:token/:version/*path (ADR-004)
 
@@ -42,6 +43,7 @@ async function sendTree(
     body: JSON.stringify({
       entry,
       files: listed,
+      base: create ? undefined : await latestBase(id),
       create: create ? { sourceName: `history-${id}` } : undefined,
     }),
   })

@@ -1,6 +1,6 @@
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import { addFile, patchTree, upload } from './helpers'
+import { addFile, latestBase, patchTree, upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 
@@ -16,6 +16,7 @@ async function publish(id: string): Promise<void> {
 async function replace(id: string, html: string): Promise<void> {
   const form = new FormData()
   form.append('file', new File([html], 'x.html', { type: 'text/html' }))
+  form.append('base', String(await latestBase(id)))
   const res = await SELF.fetch(`https://drop.test/api/sites/${id}/file`, {
     method: 'PUT',
     headers: CSRF,

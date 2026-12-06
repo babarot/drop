@@ -6,7 +6,7 @@ import { MAX_PAGE_SIZE } from '../shared/files'
 import { IFRAME_SANDBOX, RAW_SANDBOX_CSP } from '../shared/security'
 import { accentHex, dropTokensCss, themeCss } from '../shared/theme'
 import { createViewToken, SHARE_TTL_SECONDS } from '../src/lib/view-token'
-import { upload } from './helpers'
+import { latestBase, upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 // Same values as the miniflare bindings in vitest.config.ts
@@ -568,6 +568,7 @@ describe('title and source name', () => {
     // sourceName is not overwritten by the file name used for the replace
     const form = new FormData()
     form.append('file', new File(['<h1>v2 no title</h1>'], 'renamed.html', { type: 'text/html' }))
+    form.append('base', String(await latestBase(site.id)))
     const putRes = await SELF.fetch(`https://drop.test/api/sites/${site.id}/file`, {
       method: 'PUT',
       headers: CSRF,
@@ -607,6 +608,7 @@ describe('file replace and restore', () => {
   async function putFile(id: string, html: string, name = 'replace.html'): Promise<Response> {
     const form = new FormData()
     form.append('file', new File([html], name, { type: 'text/html' }))
+    form.append('base', String(await latestBase(id)))
     return SELF.fetch(`https://drop.test/api/sites/${id}/file`, {
       method: 'PUT',
       headers: CSRF,
@@ -820,6 +822,7 @@ describe('file replace and restore', () => {
     const site = await upload('<h1>keep</h1>', 'keep.html')
     const form = new FormData()
     form.append('file', new File(['{}'], 'data.json', { type: 'application/json' }))
+    form.append('base', String(await latestBase(site.id)))
     const res = await SELF.fetch(`https://drop.test/api/sites/${site.id}/file`, {
       method: 'PUT',
       headers: CSRF,

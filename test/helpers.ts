@@ -34,6 +34,14 @@ export async function upload(html = '<h1>hello</h1>', name = 'test.html'): Promi
   return res.json()
 }
 
+// The current Version of a Site, to pass as base when a test changes it. 1 for a missing Site, so
+// that the request still reaches the server's 404
+export async function latestBase(id: string): Promise<number> {
+  const res = await SELF.fetch(`https://drop.test/api/sites/${id}`, { headers: CSRF })
+  if (res.status === 404) return 1
+  return ((await res.json()) as SiteMeta).version
+}
+
 export async function publish(id: string): Promise<void> {
   const res = await SELF.fetch(`https://drop.test/api/sites/${id}`, {
     method: 'PATCH',

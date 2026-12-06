@@ -91,14 +91,17 @@ describe('PUT /api/sites/:id/tree with base', () => {
     expect(res.status).toBe(400)
   })
 
-  it('still commits without base, as the SPA does', async () => {
+  it('refuses a change without base', async () => {
     const id = await createSite({ 'index.html': 'v1' })
     const res = await putTree(id, {
       entry: 'index.html',
       files: await putObjects(id, { 'index.html': 'v2' }),
     })
-    expect(res.status).toBe(200)
-    expect(((await res.json()) as SiteMeta).version).toBe(2)
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { error: string }).error).toBe(
+      'base is required to change a site',
+    )
+    expect(await versionCount(id)).toBe(1)
   })
 })
 
@@ -118,10 +121,46 @@ describe('version numbers in responses', () => {
     expect(sites.find((s) => s.id === id)?.version).toBe(2)
   })
 
+  it('answers the current version from GET and PATCH /sites/:id', async () => {
+    const id = await createSite({ 'index.html': 'v1' })
+    await patchTree(id, { put: { 'b.css': 'y' } })
+    const got = await SELF.fetch(`https://drop.test/api/sites/${id}`, { headers: CSRF })
+    expect(((await got.json()) as SiteMeta).version).toBe(2)
+    const patched = await SELF.fetch(`https://drop.test/api/sites/${id}`, {
+      method: 'PATCH',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ folderId: null }),
+    })
+    expect(((await patched.json()) as SiteMeta).version).toBe(2)
+  })
+
   it('answers the new version from PATCH /tree', async () => {
     const id = await createSite({ 'index.html': 'v1' })
     const res = await patchTree(id, { put: { 'b.css': 'y' } })
     expect(res.status).toBe(200)
     expect(((await res.json()) as SiteMeta).version).toBe(2)
+  })
+})
+
+describe('PUT /api/sites/:id/file with base', () => {
+  const putFile = (id: string, html: string, base?: number) => {
+    const form = new FormData()
+    form.append('file', new File([html], 'page.html', { type: 'text/html' }))
+    if (base !== undefined) form.append('base', String(base))
+    return SELF.fetch(`https://drop.test/api/sites/${id}/file`, {
+      method: 'PUT',
+      headers: CSRF,
+      body: form,
+    })
+  }
+
+  it('needs base, refuses a stale one, and commits on the latest', async () => {
+    const id = await createSite({ 'index.html': 'v1' })
+    expect((await putFile(id, '<h1>no base</h1>')).status).toBe(400)
+    const ok = await putFile(id, '<h1>v2</h1>', 1)
+    expect(ok.status).toBe(200)
+    expect(((await ok.json()) as SiteMeta).version).toBe(2)
+    expect((await putFile(id, '<h1>stale</h1>', 1)).status).toBe(409)
+    expect(await versionCount(id)).toBe(2)
   })
 })

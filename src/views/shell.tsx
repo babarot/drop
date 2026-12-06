@@ -92,7 +92,8 @@ const BACK_ICON = `${SVG_OPEN}<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></sv
 const MENU_ICON = `${SVG_OPEN}<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>`
 
 interface ShellViewProps {
-  site: SiteMeta
+  // The shell does not change the Site, so it has no use for its version
+  site: Omit<SiteMeta, 'version'>
   isAdmin: boolean
   iframeSrc: string
   nonce: string

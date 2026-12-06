@@ -85,9 +85,9 @@ treeRoutes.put('/sites/:id/objects/:sha256', need('write'), async (c) => {
 // Commit: finalize the whole tree as one version. With create, a new Site is made.
 // For an existing Site, the tree sent becomes the new version as is (files not sent are gone from
 // the new version and remain in the old ones. ADR-004).
-// base (optional) is the version the sender started from. As with PATCH /tree, if it is not the
-// latest, 409 and nothing is committed (so a CLI push cannot overwrite changes on drop's side
-// with stale content)
+// Without create, base is required: the version the sender started from. As with PATCH /tree, if
+// it is not the latest, 409 and nothing is committed (so a client cannot overwrite a version it
+// never saw)
 treeRoutes.put('/sites/:id/tree', need('write'), async (c) => {
   const id = c.req.param('id')
   if (!SITE_ID_RE.test(id)) return c.json({ error: 'invalid site id' }, 400)
@@ -109,7 +109,7 @@ treeRoutes.put('/sites/:id/tree', need('write'), async (c) => {
     const db = c.var.backend.db.orm
     ;[row] = await db.select().from(sites).where(eq(sites.id, id))
     if (!row) return c.json({ error: 'not found' }, 404)
-    if (base !== undefined && (await latestVersion(c.var.backend, id)) !== base) {
+    if ((await latestVersion(c.var.backend, id)) !== base) {
       return c.json({ error: 'the site was updated elsewhere' }, 409)
     }
   }
@@ -146,10 +146,7 @@ treeRoutes.put('/sites/:id/tree', need('write'), async (c) => {
     }
   }
   try {
-    const committed = await commitVersion(c.var.backend, row as SiteRow, {
-      ...next,
-      ...(base === undefined ? {} : { base }),
-    })
+    const committed = await commitVersion(c.var.backend, row as SiteRow, { ...next, base })
     if (!committed) return c.json({ error: 'not found' }, 404)
     return c.json(toMeta(committed.site, true, committed.version))
   } catch (e) {
@@ -250,6 +247,12 @@ treeRoutes.put('/sites/:id/file', need('write'), async (c) => {
 
   const upload = await parseHtmlUpload(c)
   if ('error' in upload) return c.json({ error: upload.error }, upload.status)
+  // base is required, as for every change to a Site: the version the sender started from
+  const base = Number(upload.form.get('base'))
+  if (!Number.isInteger(base) || base < 1) return c.json({ error: 'base is required' }, 400)
+  if ((await latestVersion(c.var.backend, id)) !== base) {
+    return c.json({ error: 'the site was updated elsewhere' }, 409)
+  }
 
   // sourceName identifies the site, so the name of the file used for the replace does not
   // overwrite it. title is derived again from the new body (falls back to sourceName without
@@ -259,13 +262,19 @@ treeRoutes.put('/sites/:id/file', need('write'), async (c) => {
   const entry = await putEntry(c.var.backend, id, row.entryPath, upload.file)
   const current = await listFiles(c.var.backend, id)
   const files = [...current.filter((f) => f.path !== row.entryPath).map(toNewFile), entry]
-  const committed = await commitVersion(c.var.backend, row, {
-    entryPath: row.entryPath,
-    files,
-    title,
-  })
-  if (!committed) return c.json({ error: 'not found' }, 404)
-  return c.json(
-    toMeta(committed.site, await siteHasHistory(c.var.backend, committed.site), committed.version),
-  )
+  try {
+    const committed = await commitVersion(c.var.backend, row, {
+      entryPath: row.entryPath,
+      files,
+      title,
+      base,
+    })
+    if (!committed) return c.json({ error: 'not found' }, 404)
+    return c.json(toMeta(committed.site, true, committed.version))
+  } catch (e) {
+    if (e instanceof StaleBaseError) {
+      return c.json({ error: 'the site was updated elsewhere' }, 409)
+    }
+    throw e
+  }
 })

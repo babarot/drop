@@ -1,6 +1,7 @@
 import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { VersionFilesResponse, VersionMeta } from '../shared/api'
+import { latestBase } from './helpers'
 
 // A Version's file list and the original bytes of one file (ADR-004)
 
@@ -35,6 +36,7 @@ async function sendTree(
     body: JSON.stringify({
       entry,
       files: listed,
+      base: create ? undefined : await latestBase(id),
       create: create ? { sourceName: `files-${id}` } : undefined,
     }),
   })

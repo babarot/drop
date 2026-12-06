@@ -11,7 +11,7 @@ export interface IncomingFile {
 }
 
 export const sendTree = (
-  target: { siteId: string } | { create: { sourceName: string; folderId?: string } },
+  target: { siteId: string; base: number } | { create: { sourceName: string; folderId?: string } },
   entry: string,
   files: IncomingFile[],
   onProgress?: Progress,

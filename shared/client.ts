@@ -162,10 +162,18 @@ export function createClient(opts: ClientOptions = {}) {
     },
 
     // Replace the Entry with one HTML file, keeping the other files
-    replaceEntry(id: string, file: File): Promise<SiteMeta> {
+    // Replace the Entry, on top of base (the Version the change was made on). StaleBaseError if
+    // base is not the latest
+    async replaceEntry(id: string, file: File, base: number): Promise<SiteMeta> {
       const form = new FormData()
       form.append('file', file)
-      return json(`/sites/${id}/file`, { method: 'PUT', body: form })
+      form.append('base', String(base))
+      try {
+        return await json(`/sites/${id}/file`, { method: 'PUT', body: form })
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) throw new StaleBaseError(e.message, e.status)
+        throw e
+      }
     },
 
     // The Entry's original (attachment)

@@ -62,7 +62,7 @@ export function useSiteUploads({ folder, reload, setToast, setError }: Options) 
         key,
         async () =>
           target
-            ? replaceSiteFile(target.id, file)
+            ? replaceSiteFile(target.id, file, target.version)
             : uploadSite(file, intoFolder, await freeSourceName(sourceNameOf(file))),
         target ? 'update failed' : 'upload failed',
       )
@@ -95,7 +95,7 @@ export function useSiteUploads({ folder, reload, setToast, setError }: Options) 
         async () =>
           sendTree(
             target
-              ? { siteId: target.id }
+              ? { siteId: target.id, base: target.version }
               : {
                   create: {
                     sourceName: await freeSourceName(draft.sourceName),

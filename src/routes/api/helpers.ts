@@ -1,6 +1,6 @@
 // Shapes and parsing shared by the admin API's route modules
 
-import { eq, max } from 'drizzle-orm'
+import { count, eq, max } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { FolderMeta, SiteMeta, VersionFileMeta } from '../../../shared/api'
 import { issueMessage } from '../../../shared/api'
@@ -12,7 +12,7 @@ import { extractHtmlTitle, type NewFile } from '../../lib/versions'
 import { createViewTokenUntil } from '../../lib/view-token'
 import { apiSessionExpiry } from '../../middleware/admin'
 
-export function toMeta(row: SiteRow, hasHistory: boolean, version?: number): SiteMeta {
+export function toMeta(row: SiteRow, hasHistory: boolean, version: number): SiteMeta {
   return {
     id: row.id,
     title: row.title,
@@ -23,8 +23,17 @@ export function toMeta(row: SiteRow, hasHistory: boolean, version?: number): Sit
     updatedAt: row.updatedAt,
     hasHistory,
     folderId: row.folderId,
-    ...(version === undefined ? {} : { version }),
+    version,
   }
+}
+
+// The meta of a Site as it is now: its current Version, and whether there is one before it
+export async function currentMeta(backend: Backend, row: SiteRow): Promise<SiteMeta> {
+  const [v] = await backend.db.orm
+    .select({ value: count(), latest: max(versions.version) })
+    .from(versions)
+    .where(eq(versions.siteId, row.id))
+  return toMeta(row, (v?.value ?? 0) > 1, v?.latest ?? 0)
 }
 
 // The number of the current (highest) Version. undefined if there are no rows

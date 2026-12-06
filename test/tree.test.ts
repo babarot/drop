@@ -2,7 +2,7 @@ import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { SiteMeta } from '../shared/api'
 import { MAX_FILE_SIZE, MAX_FILES } from '../shared/files'
-import { patchTree, upload } from './helpers'
+import { latestBase, patchTree, upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 const JSON_HEADERS = { ...CSRF, 'Content-Type': 'application/json' }
@@ -44,11 +44,13 @@ async function sendTree(
   return commit(id, { entry, files: listed, create })
 }
 
-function commit(id: string, body: unknown): Promise<Response> {
+// Without create, the commit is made on top of the current Version (base)
+async function commit(id: string, body: Record<string, unknown>): Promise<Response> {
+  const withBase = body.create === undefined ? { ...body, base: await latestBase(id) } : body
   return SELF.fetch(`https://drop.test/api/sites/${id}/tree`, {
     method: 'PUT',
     headers: JSON_HEADERS,
-    body: JSON.stringify(body),
+    body: JSON.stringify(withBase),
   })
 }
 
@@ -79,6 +81,7 @@ async function restore(id: string, version: number): Promise<Response> {
 async function replace(id: string, html: string): Promise<Response> {
   const form = new FormData()
   form.append('file', new File([html], 'x.html', { type: 'text/html' }))
+  form.append('base', String(await latestBase(id)))
   return SELF.fetch(`https://drop.test/api/sites/${id}/file`, {
     method: 'PUT',
     headers: CSRF,
@@ -269,7 +272,7 @@ describe('PUT /api/sites/:id/tree', () => {
       size,
       ...extra,
     })
-    const cases: [string, unknown][] = [
+    const cases: [string, Record<string, unknown>][] = [
       ['entry not in tree', { entry: 'other.html', files: [file('index.html')] }],
       ['entry not a page', { entry: 'a.css', files: [file('index.html'), file('a.css')] }],
       ['invalid path', { entry: 'index.html', files: [file('index.html'), file('../x.css')] }],

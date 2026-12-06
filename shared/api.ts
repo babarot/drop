@@ -31,10 +31,9 @@ export const SiteMeta = z.object({
   hasHistory: z.boolean(),
   // The Folder it belongs to (null = unfiled)
   folderId: z.string().nullable(),
-  // The number of the current Version. Included only in the list (GET /api/sites) and in responses
-  // that commit a tree (PUT and PATCH /tree and so on). A client passes it as base with its next
-  // change, so that a change made on top of an older Version is refused
-  version: z.number().optional(),
+  // The number of the current Version. A client passes it as base with its next change, so that a
+  // change made on top of an older Version is refused
+  version: z.number(),
 })
 export type SiteMeta = z.infer<typeof SiteMeta>
 
@@ -138,8 +137,8 @@ export type MissingObjectsRequest = z.infer<typeof MissingObjectsRequest>
 export const TreeFile = z.object({ path: z.string(), sha256, size })
 export type TreeFile = z.infer<typeof TreeFile>
 
-// PUT /api/sites/:id/tree. With create, a new Site is made with that id. base (only without
-// create) is the Version the sender started from; if it is not the latest, 409
+// PUT /api/sites/:id/tree. With create, a new Site is made with that id. Without it, base is
+// required: the Version the sender started from. If it is not the latest, 409
 export const TreePut = z
   .object({
     entry: z.string({ error: 'entry must be a string' }),
@@ -154,6 +153,9 @@ export const TreePut = z
   })
   .refine((b) => b.base === undefined || b.create === undefined, {
     error: 'base is not allowed with create',
+  })
+  .refine((b) => b.base !== undefined || b.create !== undefined, {
+    error: 'base is required to change a site',
   })
 export type TreePut = z.infer<typeof TreePut>
 

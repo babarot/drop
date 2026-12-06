@@ -95,7 +95,7 @@ async function stageFiles(
 // it replaces the siteId Site with this tree (files not sent are gone from the new Version)
 export async function sendTree(
   client: Client,
-  target: { siteId: string } | { create: { sourceName: string; folderId?: string } },
+  target: { siteId: string; base: number } | { create: { sourceName: string; folderId?: string } },
   entry: string,
   files: UploadFile[],
   onProgress?: Progress,
@@ -105,7 +105,7 @@ export async function sendTree(
   return client.commitTree(siteId, {
     entry,
     files: refs,
-    ...('create' in target ? { create: target.create } : {}),
+    ...('create' in target ? { create: target.create } : { base: target.base }),
   })
 }
 
