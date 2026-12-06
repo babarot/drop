@@ -5,7 +5,8 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { clientTokenPath, type LocalServer, startServer } from '../../cli/serve'
+import { clientTokenPath } from '../../cli/config'
+import { type LocalServer, startServer } from '../../cli/serve'
 import { isLocalHost, SESSION_COOKIE } from '../../src/backend/token-auth'
 
 const API = { 'X-Drop-Request': '1' }

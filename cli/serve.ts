@@ -11,6 +11,7 @@ import { app } from '../src/app'
 import { applyMigrations, bunBackend, type Migration } from '../src/backend/bun'
 import { isLocalHost, type TokenAuth, tokenAuth } from '../src/backend/token-auth'
 import type { DropEnv } from '../src/backend/types'
+import { clientTokenPath } from './config'
 import { embedded } from './embedded'
 
 // Location in the repository read when nothing is embedded (no single binary; run as bun
@@ -67,9 +68,9 @@ function secret(dataDir: string, name: string): string {
   return value
 }
 
-// The client token of this drop serve: the CLI on this machine uses it without a browser login
-// (ADR-017). Made once, with read, write and publish, and reused while the file and its row exist
-export const clientTokenPath = (dataDir: string) => join(dataDir, 'client-token')
+// The client token of this drop serve (clientTokenPath): the CLI on this machine uses it without a
+// browser login (ADR-017). Made once, with read, write and publish, and reused while the file and
+// its row exist
 const CLIENT_TOKEN_NAME = 'drop serve (this machine)'
 const CLIENT_TOKEN_SCOPES = 'read write publish'
 

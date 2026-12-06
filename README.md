@@ -11,7 +11,9 @@ and keeps it private until you publish or share it.
 
 Sites are put on drop through its admin API. The admin app (`/sites`) is one
 client of it: drop files, a directory or a zip into the browser to create a
-site or a new version of one.
+site or a new version of one. The CLI is another: `drop site create` and
+`drop site edit` send a file or a directory, so an AI tool can publish what it
+made from the terminal.
 
 ## Quick start
 
@@ -77,8 +79,33 @@ binary with `pnpm build:cli` (written to `dist/drop`).
 
 | Command | What it does |
 |---|---|
+| `drop auth login [--url U] [--scopes read,write,publish]` | Log in from the browser: the admin app asks you to approve this CLI, and the CLI keeps its own token. |
+| `drop auth logout`, `drop auth status` | Forget the token, or show which drop and token commands use. |
+| `drop site create <path>` | Make a site from an HTML file or a directory, and print its URL. |
+| `drop site edit [<site>] <path> [--base N \| --force]` | Change a site with a file (its entry page) or a directory. |
+| `drop site view <site>`, `drop site list` | Show a site, or list them (`--folder`, `--query`). |
+| `drop site download <site> [<dir>]` | Fetch a site's files and the version they come from. |
+| `drop site move <site> <folder>` | Put a site in a folder (`unfiled` to take it out). |
+| `drop site publish <site>`, `unpublish`, `share` | Make a site public or private, or issue a share link. |
+| `drop folder list`, `create`, `rename`, `delete` | Manage folders. |
 | `drop serve [--port N]` | Run drop locally on `127.0.0.1` (default port 8789). |
 | `drop version` | Print the version of the binary. |
+
+`<site>` is a site's id or its source name. Every site and folder command
+takes `--url` (else `DROP_URL`, else the drop you logged in to last, else
+`drop serve` on this machine) and `--json`, which prints the API's response.
+`DROP_TOKEN` overrides the stored token.
+
+An edit names the version it was made on, and drop refuses it if someone saved
+a newer one meanwhile. `drop site download` and `drop site create` (from a
+directory) leave a hidden `.drop-site.json` in the directory with the site and
+its version, and `drop site edit` reads it; for a single file, pass `--base N`.
+`--force` overwrites the latest version instead. Hidden files are never sent.
+
+Each CLI login is a separate token you can revoke in the admin app (the menu,
+then client tokens). `drop serve` also gives the CLI on the same machine a
+token of its own, so no login is needed there. Credentials are kept in
+`$XDG_CONFIG_HOME/drop/credentials.json`, readable only by you.
 
 `drop serve` keeps its SQLite database, stored files and secrets in
 `$XDG_DATA_HOME/drop/` (`~/.local/share/drop/`); set `DROP_DATA_DIR` to use
