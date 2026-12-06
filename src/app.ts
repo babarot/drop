@@ -7,28 +7,19 @@ import type { DropContext, DropEnv } from './backend/types'
 import { requireAdmin } from './middleware/admin'
 import { csrfGuard } from './middleware/csrf'
 import { api } from './routes/api'
-import { auth } from './routes/auth'
 import { view } from './routes/view'
 
 export const app = new Hono<DropEnv>()
-
-// The token exchange of the browser login takes no credential (ADR-017). It is registered before the
-// admin's gatekeeper so that the gatekeeper never runs for it; it still needs the CSRF header
-app.use('/api/auth/token', csrfGuard)
-app.route('/api/auth', auth)
 
 // Protected namespace: only the admin (src/middleware/admin.ts)
 app.use('/api/*', csrfGuard, requireAdmin)
 app.route('/api', api)
 
-// Browser login with drop's own token. Development and test have no login page and go to /sites
+// drop serve's login with its one-time URL. Elsewhere /login goes to /sites, where Cloudflare Access
+// signs the browser in (development and tests have no login)
 app.get('/login', async (c) => {
   const auth = c.var.backend.auth
   return auth.loginPage ? auth.loginPage(c) : c.redirect('/sites', 302)
-})
-app.post('/login', async (c) => {
-  const auth = c.var.backend.auth
-  return auth.loginSubmit ? auth.loginSubmit(c) : c.notFound()
 })
 app.post('/logout', async (c) => {
   const auth = c.var.backend.auth
@@ -46,7 +37,7 @@ app.get('/llms.txt', (c) => {
   return c.text(themingGuide)
 })
 
-// The root goes to the admin UI, which sends a signed-out browser to /login
+// The root goes to the admin UI
 app.get('/', (c) => c.redirect('/sites'))
 
 // Admin SPA: assets are served asset-first (they hold no data; the data is behind /api), and only

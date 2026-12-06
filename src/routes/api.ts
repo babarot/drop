@@ -5,7 +5,6 @@ import type { DropEnv } from '../backend/types'
 import { folderRoutes } from './api/folders'
 import { linkRoutes } from './api/links'
 import { siteRoutes } from './api/sites'
-import { tokenRoutes } from './api/tokens'
 import { treeRoutes } from './api/tree'
 import { versionRoutes } from './api/versions'
 
@@ -15,4 +14,3 @@ export const api = new Hono<DropEnv>()
   .route('/', versionRoutes)
   .route('/', linkRoutes)
   .route('/', folderRoutes)
-  .route('/', tokenRoutes)

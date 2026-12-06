@@ -4,7 +4,8 @@
 // `wrangler deploy --config wrangler.deploy.json` uses. Nothing here is a secret; secrets stay in
 // GitHub Secrets (for CI) and `wrangler secret` (for the Worker).
 //
-// Required: DROP_DOMAIN, D1_DATABASE_ID
+// Required: DROP_DOMAIN, D1_DATABASE_ID, ACCESS_TEAM_DOMAIN, ACCESS_AUD (the Cloudflare Access
+// application that protects the admin, ADR-021)
 // Optional: WORKER_NAME, D1_DATABASE_NAME, R2_BUCKET (default to the names in wrangler.toml)
 
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -21,6 +22,7 @@ export class DeployConfigError extends Error {}
 
 const D1_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DOMAIN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/
+const TEAM_DOMAIN = /^[a-z0-9-]+\.cloudflareaccess\.com$/
 
 // The base config with the instance's values applied. Throws when a required value is missing or
 // malformed, so a deploy never goes out with the placeholder D1 id or without a domain
@@ -34,6 +36,13 @@ export function deployConfig(base: Config, env: Record<string, string | undefine
   if (!DOMAIN.test(domain)) throw new DeployConfigError(`DROP_DOMAIN is not a host name: ${domain}`)
   const databaseId = need('D1_DATABASE_ID').toLowerCase()
   if (!D1_ID.test(databaseId)) throw new DeployConfigError('D1_DATABASE_ID is not a D1 database id')
+  const teamDomain = need('ACCESS_TEAM_DOMAIN').toLowerCase()
+  if (!TEAM_DOMAIN.test(teamDomain)) {
+    throw new DeployConfigError(
+      `ACCESS_TEAM_DOMAIN is not <team>.cloudflareaccess.com: ${teamDomain}`,
+    )
+  }
+  const audience = need('ACCESS_AUD')
 
   const [database, ...otherDatabases] = base.d1_databases ?? []
   const [bucket, ...otherBuckets] = base.r2_buckets ?? []
@@ -56,6 +65,7 @@ export function deployConfig(base: Config, env: Record<string, string | undefine
       { ...bucket, bucket_name: env.R2_BUCKET?.trim() || bucket.bucket_name },
       ...otherBuckets,
     ],
+    vars: { ...base.vars, ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: audience },
   }
 }
 

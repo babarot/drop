@@ -1,5 +1,6 @@
-// The admin app's use of the API client (shared/client.ts): the page's own origin, the session
-// cookie, and /login when the session is gone. What is particular to the admin app (how a Folder
+// The admin app's use of the API client (shared/client.ts): the page's own origin, its cookies, and
+// /login when the session is gone (drop serve shows how to sign in there; elsewhere /login goes back
+// to /sites through Cloudflare Access). What is particular to the admin app (how a Folder
 // selection maps to a query, picking a free Source name) is here; the routes are in the client.
 
 import type { SiteMeta } from '../../shared/api'
@@ -11,7 +12,7 @@ export { ApiError, StaleBaseError } from '../../shared/client'
 export const client = createClient({
   onUnauthorized() {
     // Read it from globalThis so it also type-checks under the test types (which lack the DOM)
-    // and come back here after the login (the approval page of a client's login in particular)
+    // and come back here after the login
     const loc = (
       globalThis as unknown as {
         location: { assign(url: string): void; pathname: string; search: string }

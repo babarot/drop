@@ -1,13 +1,13 @@
-// Checks drop serve (cli/serve.ts, src/backend/token-auth.ts) over real HTTP. Runs only in the Bun
+// Checks drop serve (cli/serve.ts, src/backend/serve-auth.ts) over real HTTP. Runs only in the Bun
 // project
 
-import { mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { clientTokenPath } from '../../cli/config'
+import { seedSites } from '../../cli/seed'
 import { type LocalServer, startServer } from '../../cli/serve'
-import { isLocalHost, SESSION_COOKIE } from '../../src/backend/token-auth'
+import { isLocalHost, SESSION_COOKIE } from '../../src/backend/serve-auth'
 
 const API = { 'X-Drop-Request': '1' }
 
@@ -25,10 +25,6 @@ afterEach(() => {
   server = null
 })
 
-const bearer = () => ({
-  Authorization: `Bearer ${readFileSync(clientTokenPath(dataDir), 'utf8')}`,
-})
-
 async function login(s: LocalServer): Promise<string> {
   const res = await fetch(`${s.url}/login?code=${s.auth.issueLoginCode()}`, { redirect: 'manual' })
   expect(res.status).toBe(302)
@@ -44,8 +40,9 @@ const sha256Hex = async (body: string) =>
     (b) => b.toString(16).padStart(2, '0'),
   ).join('')
 
-// Create a private Site with an Entry and an image through the admin API with the CLI token
+// Create a private Site with an Entry and an image through the admin API, signed in as the admin
 async function pushDemo(s: LocalServer): Promise<string> {
+  const auth = { Cookie: await login(s) }
   const id = crypto.randomUUID()
   const files: Record<string, string> = {
     'index.html': '<title>Demo</title><img src="dot.svg">',
@@ -56,7 +53,7 @@ async function pushDemo(s: LocalServer): Promise<string> {
     const sha256 = await sha256Hex(body)
     const res = await fetch(`${s.url}/api/sites/${id}/objects/${sha256}`, {
       method: 'PUT',
-      headers: { ...API, ...bearer() },
+      headers: { ...API, ...auth },
       body,
     })
     expect([200, 201]).toContain(res.status)
@@ -64,7 +61,7 @@ async function pushDemo(s: LocalServer): Promise<string> {
   }
   const res = await fetch(`${s.url}/api/sites/${id}/tree`, {
     method: 'PUT',
-    headers: { ...API, ...bearer(), 'Content-Type': 'application/json' },
+    headers: { ...API, ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ entry: 'index.html', files: listed, create: { sourceName: 'demo' } }),
   })
   expect(res.status).toBe(201)
@@ -72,14 +69,15 @@ async function pushDemo(s: LocalServer): Promise<string> {
 }
 
 describe('authentication', () => {
-  it('refuses the API without credentials and accepts the CLI token', async () => {
+  it('refuses the API without the session cookie, whatever else is sent', async () => {
     const s = start()
     expect((await fetch(`${s.url}/api/sites`, { headers: API })).status).toBe(401)
-    expect((await fetch(`${s.url}/api/sites`, { headers: { ...API, ...bearer() } })).status).toBe(
-      200,
-    )
-    const wrong = { Authorization: 'Bearer nope' }
-    expect((await fetch(`${s.url}/api/sites`, { headers: { ...API, ...wrong } })).status).toBe(401)
+    const bearer = { Authorization: 'Bearer anything' }
+    expect((await fetch(`${s.url}/api/sites`, { headers: { ...API, ...bearer } })).status).toBe(401)
+    const forged = {
+      Cookie: `${SESSION_COOKIE}=${Math.floor(Date.now() / 1000) + 60}.${'0'.repeat(64)}`,
+    }
+    expect((await fetch(`${s.url}/api/sites`, { headers: { ...API, ...forged } })).status).toBe(401)
   })
 
   it('logs the browser in once per code with a strict, http-only cookie', async () => {
@@ -97,9 +95,29 @@ describe('authentication', () => {
     ).toBe(200)
   })
 
-  it('tells on its login page how to log in, since the admin token is a file', async () => {
+  it('has no other way in than the one-time URL', async () => {
     const s = start()
-    expect(await (await fetch(`${s.url}/login`)).text()).toContain('admin-token file')
+    expect(await (await fetch(`${s.url}/login`)).text()).toContain('one-time admin login URL')
+    expect((await fetch(`${s.url}/login?code=guess`, { redirect: 'manual' })).status).toBe(403)
+    expect((await fetch(`${s.url}/login`, { method: 'POST' })).status).toBe(404)
+  })
+
+  it('logs out only on a same-origin POST', async () => {
+    const s = start()
+    const cookie = await login(s)
+    const cross = await fetch(`${s.url}/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: 'https://evil.example' },
+      redirect: 'manual',
+    })
+    expect(cross.status).toBe(403)
+    const same = await fetch(`${s.url}/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: s.url },
+      redirect: 'manual',
+    })
+    expect(same.status).toBe(302)
+    expect(same.headers.get('Set-Cookie')).toContain('Max-Age=0')
   })
 
   it('still needs X-Drop-Request with the cookie (CSRF)', async () => {
@@ -167,8 +185,30 @@ describe('serving', () => {
     const again = start(dataDir)
     const res = await fetch(`${again.url}/api/sites/${id}`, { headers: { ...API, Cookie: cookie } })
     expect(res.status).toBe(200)
-    for (const name of ['client-token', 'admin-token', 'session-secret', 'preview-secret']) {
+    for (const name of ['session-secret', 'preview-secret']) {
       expect(statSync(join(dataDir, name)).mode & 0o077).toBe(0)
     }
+  })
+})
+
+describe('seeding', () => {
+  it('makes a Site from each HTML file and subdirectory, and writes nothing there', async () => {
+    const s = start()
+    const dir = mkdtempSync(join(tmpdir(), 'drop-seed-'))
+    writeFileSync(join(dir, 'note.html'), '<title>Note</title>')
+    mkdirSync(join(dir, 'deck'))
+    writeFileSync(join(dir, 'deck', 'index.html'), '<title>Deck</title>')
+    writeFileSync(join(dir, 'deck', '.DS_Store'), 'junk')
+    writeFileSync(join(dir, 'readme.txt'), 'not a site')
+    mkdirSync(join(dir, 'empty'))
+    const skipped: string[] = []
+    const created = await seedSites(s.backend, dir, (line) => skipped.push(line))
+    expect(created).toBe(2)
+    expect(skipped).toEqual([expect.stringContaining('skipped empty')])
+
+    const cookie = await login(s)
+    const res = await fetch(`${s.url}/api/sites`, { headers: { ...API, Cookie: cookie } })
+    const { sites } = (await res.json()) as { sites: { sourceName: string }[] }
+    expect(sites.map((x) => x.sourceName).sort()).toEqual(['deck', 'note'])
   })
 })

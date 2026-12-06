@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Deprecated
+
+drop no longer has a CLI or a binary to release (ADR-021).
 
 ## Context
 

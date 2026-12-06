@@ -1,6 +1,6 @@
-// drop serve: run drop without Cloudflare (Bun backend). Binds only to 127.0.0.1 and serves the
-// admin UI, delivery and admin API just like drop. Data lives in dataDir (SQLite and the Object
-// store)
+// drop serve, the development server: run drop without Cloudflare (Bun backend). Binds only to
+// 127.0.0.1 and serves the admin UI, delivery and admin API just like drop. Data lives in dataDir
+// (SQLite and the Object store)
 
 import { Database } from 'bun:sqlite'
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -9,18 +9,13 @@ import { fileURLToPath } from 'node:url'
 import { Hono } from 'hono'
 import { app } from '../src/app'
 import { applyMigrations, bunBackend, type Migration } from '../src/backend/bun'
-import { isLocalHost, type TokenAuth, tokenAuth } from '../src/backend/token-auth'
-import type { DropEnv } from '../src/backend/types'
-import { clientTokenPath } from './config'
-import { embedded } from './embedded'
+import { isLocalHost, type ServeAuth, serveAuth } from '../src/backend/serve-auth'
+import type { Backend, DropEnv } from '../src/backend/types'
 
-// Location in the repository read when nothing is embedded (no single binary; run as bun
-// cli/main.ts)
+// drop serve runs from the repository: migrations and the admin SPA build are read from it
 const repo = fileURLToPath(new URL('..', import.meta.url))
 
 function migrations(): Migration[] {
-  const fromBinary = embedded()?.migrations
-  if (fromBinary) return fromBinary
   const dir = join(repo, 'migrations')
   return readdirSync(dir)
     .filter((f) => f.endsWith('.sql'))
@@ -40,15 +35,12 @@ const TYPES: Record<string, string> = {
 
 // The admin SPA build (/sites/...). As with Workers' ASSETS, 404 if the file does not exist
 function assets(): { fetch(req: Request): Promise<Response> } {
-  const files = embedded()?.assets
   const root = join(repo, 'app', 'dist')
   return {
     async fetch(req) {
       const path = decodeURIComponent(new URL(req.url).pathname)
-      const source = files
-        ? files.get(path)
-        : join(root, ...path.split('/').filter((s) => s !== '..'))
-      if (!source || !existsSync(source)) return new Response('not found', { status: 404 })
+      const source = join(root, ...path.split('/').filter((s) => s !== '..'))
+      if (!existsSync(source)) return new Response('not found', { status: 404 })
       return new Response(Bun.file(source), {
         headers: { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' },
       })
@@ -68,41 +60,10 @@ function secret(dataDir: string, name: string): string {
   return value
 }
 
-// The client token of this drop serve (clientTokenPath): the CLI on this machine uses it without a
-// browser login (ADR-017). Made once, with read, write and publish, and reused while the file and
-// its row exist
-const CLIENT_TOKEN_NAME = 'drop serve (this machine)'
-const CLIENT_TOKEN_SCOPES = 'read write publish'
-
-const hashHex = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex')
-
-function ensureClientToken(raw: Database, dataDir: string): void {
-  const path = clientTokenPath(dataDir)
-  if (existsSync(path)) {
-    const token = readFileSync(path, 'utf8').trim()
-    const row = raw.query('SELECT 1 FROM tokens WHERE token_hash = ?').get(hashHex(token))
-    if (row) return
-  }
-  // The file is missing, or its token was revoked in the admin app: make a new one
-  const token = [...crypto.getRandomValues(new Uint8Array(32))]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-  raw
-    .query('INSERT INTO tokens (id, name, token_hash, scopes, created_at) VALUES (?, ?, ?, ?, ?)')
-    .run(
-      crypto.randomUUID(),
-      CLIENT_TOKEN_NAME,
-      hashHex(token),
-      CLIENT_TOKEN_SCOPES,
-      new Date().toISOString(),
-    )
-  writeFileSync(path, token, { mode: 0o600 })
-  chmodSync(path, 0o600)
-}
-
 export interface LocalServer {
   url: string
-  auth: TokenAuth
+  auth: ServeAuth
+  backend: Backend
   stop(): void
 }
 
@@ -111,16 +72,8 @@ export function startServer(opts: { dataDir: string; port: number }): LocalServe
   const raw = new Database(join(opts.dataDir, 'drop.db'))
   raw.exec('PRAGMA journal_mode = WAL')
   applyMigrations(raw, migrations())
-  ensureClientToken(raw, opts.dataDir)
-  // A browser signs in with the one-time URL printed to the terminal, or by entering the admin
-  // token (the admin-token file) at /login. Clients use the client token, never this one
-  const auth = tokenAuth(
-    {
-      adminToken: secret(opts.dataDir, 'admin-token'),
-      sessionSecret: secret(opts.dataDir, 'session-secret'),
-    },
-    { loginCodes: true },
-  )
+  // A browser signs in only with the one-time URL printed to the terminal
+  const auth = serveAuth(secret(opts.dataDir, 'session-secret'))
   const backend = bunBackend({
     raw,
     blobsDir: join(opts.dataDir, 'blobs'),
@@ -145,6 +98,7 @@ export function startServer(opts: { dataDir: string; port: number }): LocalServe
   return {
     url: `http://127.0.0.1:${bun.port}`,
     auth,
+    backend,
     stop: () => bun.stop(true),
   }
 }

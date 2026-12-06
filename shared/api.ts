@@ -186,9 +186,10 @@ export const FolderPatch = z.object({
 })
 export type FolderPatch = z.infer<typeof FolderPatch>
 
-// ---- Client tokens and the browser login
+// ---- Scopes
 
-// What a client token may do. A browser session may do everything
+// What a caller may do (ADR-021). The admin may do everything; an AI client through the MCP server
+// may do what its scopes allow
 //   read: read Sites, their files and Versions, and Folders
 //   write: create and change Sites (not their visibility), restore, create and rename Folders
 //   publish: publish and unpublish Sites, and issue share links
@@ -196,66 +197,6 @@ export type FolderPatch = z.infer<typeof FolderPatch>
 export const SCOPES = ['read', 'write', 'publish', 'delete'] as const
 export const Scope = z.enum(SCOPES)
 export type Scope = z.infer<typeof Scope>
-
-const scopes = z
-  .array(Scope, { error: 'invalid scopes' })
-  .min(1, 'invalid scopes')
-  .transform((list) => SCOPES.filter((s) => list.includes(s)))
-
-// What a client calls itself ("CLI on my-mac"). Shown on the approval page and in the token list
-const clientName = z.string({ error: 'invalid name' }).trim().min(1, 'invalid name').max(100)
-
-// A client token as the admin app lists it. The token itself is shown only once, to the client
-export const TokenMeta = z.object({
-  id: z.string(),
-  name: z.string(),
-  scopes: z.array(Scope),
-  createdAt: z.string(),
-  lastUsedAt: z.string().nullable(),
-})
-export type TokenMeta = z.infer<typeof TokenMeta>
-
-export const TokenListResponse = z.object({ tokens: z.array(TokenMeta) })
-export type TokenListResponse = z.infer<typeof TokenListResponse>
-
-// POST /api/auth/approve (browser session only): the admin allows a client that is waiting on
-// 127.0.0.1:port. challenge is the hex SHA-256 of the client's verifier
-export const ApproveRequest = z.object({
-  challenge: z.string().regex(SHA256_RE, 'invalid challenge'),
-  port: z
-    .number({ error: 'invalid port' })
-    .int('invalid port')
-    .min(1024, 'invalid port')
-    .max(65535, 'invalid port'),
-  name: clientName,
-  scopes,
-})
-export type ApproveRequest = z.input<typeof ApproveRequest>
-
-// The short code the approval page and the client both show, so the admin can tell their own
-// client's login from someone else's link: the first 8 hex digits of the challenge, as XXXX-XXXX.
-// Derived from the challenge, a link cannot show a code that does not belong to it
-export const matchCode = (challenge: string): string =>
-  `${challenge.slice(0, 4)}-${challenge.slice(4, 8)}`.toUpperCase()
-
-// Where the browser goes next: the client's loopback callback with a one-time code
-export const ApproveResponse = z.object({ redirect: z.string() })
-export type ApproveResponse = z.infer<typeof ApproveResponse>
-
-// POST /api/auth/token (no credential): the client trades the code and its verifier for a token
-export const TokenExchangeRequest = z.object({
-  code: z.string({ error: 'invalid code' }).min(1, 'invalid code').max(200),
-  verifier: z.string({ error: 'invalid verifier' }).min(43, 'invalid verifier').max(128),
-})
-export type TokenExchangeRequest = z.infer<typeof TokenExchangeRequest>
-
-export const TokenExchangeResponse = z.object({
-  token: z.string(),
-  id: z.string(),
-  name: z.string(),
-  scopes: z.array(Scope),
-})
-export type TokenExchangeResponse = z.infer<typeof TokenExchangeResponse>
 
 // The message of the first problem. A problem inside a list item or a nested object is prefixed
 // with where it is ("files.0.sha256: invalid sha256"); a top-level field's message names the field

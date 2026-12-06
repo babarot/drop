@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Deprecated
+
+The CLI that wrote and read the marker was removed (ADR-021). Every change still names its base (ADR-018).
 
 ## Context
 

@@ -6,9 +6,8 @@
 # Starts drop serve from this checkout with a throwaway data directory and prints the admin login
 # URL. The data lives in a work directory under $TMPDIR, so the default drop serve data is never
 # touched. Without --dir it starts empty: drop Sites into the admin UI to try a change. With --dir,
-# each HTML file and each subdirectory in it is created as a Site with drop site create. They are
-# copied into the work directory first, so nothing is written into --dir (site create leaves a
-# marker in a directory it sends).
+# drop serve --seed creates a Site from each HTML file and each subdirectory in it (nothing is
+# written into --dir).
 #
 # The work directory is fixed per port and recreated on every start. Removing it on exit alone is
 # not enough: on Ctrl-C mise exits at once and takes this script down while the trap is running.
@@ -43,7 +42,9 @@ export DROP_DATA_DIR="$work/data"
 
 pnpm build > "$work/build.log" 2>&1 || { cat "$work/build.log" >&2; exit 1; }
 
-bun cli/main.ts serve --port "$port" --no-open > "$work/serve.log" 2>&1 &
+seed=()
+[[ -z "$dir" ]] || seed=(--seed "$dir")
+bun cli/main.ts serve --port "$port" --no-open ${seed[@]+"${seed[@]}"} > "$work/serve.log" 2>&1 &
 serve_pid=$!
 until grep -q '^admin login:' "$work/serve.log"; do
   if ! kill -0 "$serve_pid" 2>/dev/null; then
@@ -53,26 +54,7 @@ until grep -q '^admin login:' "$work/serve.log"; do
   sleep 0.2
 done
 
-if [[ -n "$dir" ]]; then
-  # The CLI talks to this drop serve with the client token it left in its data directory
-  export DROP_URL="http://127.0.0.1:$port" DROP_CONFIG_DIR="$work/config"
-  DROP_TOKEN="$(cat "$work/data/client-token")"
-  export DROP_TOKEN
-  mkdir -p "$work/src"
-  created=0
-  for entry in "$dir"/*; do
-    name="$(basename "$entry")"
-    [[ -d "$entry" || "$name" == *.html || "$name" == *.htm ]] || continue
-    cp -R "$entry" "$work/src/$name"
-    if bun cli/main.ts site create "$work/src/$name" > /dev/null 2>> "$work/seed.log"; then
-      created=$((created + 1))
-    else
-      echo "preview: skipped $name ($(tail -1 "$work/seed.log"))" >&2
-    fi
-  done
-  echo "created $created sites from $dir"
-fi
-
+grep -E '^(created|skipped) ' "$work/serve.log" || true
 grep '^admin login:' "$work/serve.log"
 echo "Ctrl-C to stop (the data is removed)"
 wait "$serve_pid"

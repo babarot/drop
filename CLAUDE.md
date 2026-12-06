@@ -1,7 +1,7 @@
 # drop
 
-A home for HTML pages: each site is a file tree with versions, served by `drop serve` on the machine or by the same app
-deployed to Cloudflare. Clients (the admin app, the CLI) change sites only through the admin API (ADR-011).
+A home for HTML pages: each site is a file tree with versions, deployed to Cloudflare. People sign in through
+Cloudflare Access; clients (the admin app) change sites only through the admin API (ADR-011).
 Hono / React SPA (`app/`) / Cloudflare Workers + R2 + D1 with Drizzle, or Bun with SQLite and a folder (`drop serve`).
 
 ## Terminology
@@ -22,9 +22,9 @@ When adding a new concept, update the glossary before the code.
 - `src/` — the Worker (Hono). `routes/api.ts` mounts the admin API (one module per resource in `routes/api/`), `routes/view.ts` is public delivery. `app.ts` holds
   all the routes, and the entry point (`index.ts` for Workers) sets up the Backend from `backend/` (the swappable
   parts: D1, R2, admin authentication and so on) and hands it over
-- `cli/` — the CLI (Bun. `pnpm cli serve`). `serve` runs drop without Cloudflare
-  (127.0.0.1 only. Authentication is `src/backend/token-auth.ts`). `pnpm build:cli` builds a single binary (`dist/drop`)
-- `app/src/` — the admin SPA (React, under `/sites/`. Only the admin, signed in with drop's own token (ADR-012))
+- `cli/` — `drop serve`, the development server (Bun. `pnpm serve`). It runs drop without Cloudflare
+  (127.0.0.1 only. Authentication is a one-time URL, `src/backend/serve-auth.ts`)
+- `app/src/` — the admin SPA (React, under `/sites/`. Only the admin, signed in through Cloudflare Access)
 - `shared/` — definitions imported by both the Worker and the SPA (security settings, menus, theme and so on). The admin API's
   request and response schemas (`api.ts`) and its one client (`client.ts`) are here (ADR-016)
 - `migrations/` — D1 migrations

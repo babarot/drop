@@ -1,14 +1,12 @@
-// The client of the admin API. The admin app uses it in the browser, and the CLI is meant to use the
-// same one, so each route is called from one place. What differs between them is passed in: where
-// drop is (the admin app talks to its own origin), the credential (the admin app's cookie goes
-// along by itself; the CLI sends a token) and what to do when the credential is refused.
+// The client of the admin API. The admin app uses it in the browser, and scripts may use the same
+// one, so each route is called from one place. What differs between them is passed in: where drop
+// is (the admin app talks to its own origin), any headers (the admin app's cookies go along by
+// themselves) and what to do when the request is refused as unauthenticated.
 //
 // Responses are typed with shared/api.ts but not validated: the server is the source of the shapes,
 // and the admin app should not carry zod for it.
 
 import type {
-  ApproveRequest,
-  ApproveResponse,
   FolderListResponse,
   FolderMeta,
   HistoryBaseResponse,
@@ -20,8 +18,6 @@ import type {
   SiteListResponse,
   SiteMeta,
   SitePatch,
-  TokenExchangeResponse,
-  TokenListResponse,
   TreeFile,
   TreePatch,
   TreePut,
@@ -33,7 +29,7 @@ import { encodePath } from './files'
 export interface ClientOptions {
   // The origin of drop, without a trailing /. Empty for the page's own origin
   baseUrl?: string
-  // Sent with every request, e.g. Authorization for a token
+  // Sent with every request
   headers?: Record<string, string>
   // Called on 401 before the error is thrown (the admin app goes to /login)
   onUnauthorized?: () => void
@@ -249,22 +245,6 @@ export function createClient(opts: ClientOptions = {}) {
     async deleteFolder(id: string): Promise<void> {
       await request(`/folders/${id}`, { method: 'DELETE' })
     },
-
-    // ---- Client tokens and the browser login (ADR-017)
-
-    listTokens: (): Promise<TokenListResponse> => json('/tokens'),
-
-    async deleteToken(id: string): Promise<void> {
-      await request(`/tokens/${id}`, { method: 'DELETE' })
-    },
-
-    // The admin app approves a client waiting on 127.0.0.1 (browser session only)
-    approveLogin: (body: ApproveRequest): Promise<ApproveResponse> =>
-      send('POST', '/auth/approve', body),
-
-    // The client trades the one-time code and its verifier for its token (no credential)
-    exchangeCode: (code: string, verifier: string): Promise<TokenExchangeResponse> =>
-      send('POST', '/auth/token', { code, verifier }),
   }
   return client
 }

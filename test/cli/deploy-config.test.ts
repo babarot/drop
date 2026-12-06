@@ -12,6 +12,8 @@ const base = Bun.TOML.parse(
 const env = {
   DROP_DOMAIN: 'drop.example.dev',
   D1_DATABASE_ID: 'c0a1aa74-255a-4743-a0e6-2ca590b1fb21',
+  ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com',
+  ACCESS_AUD: 'aud-1234',
 }
 
 describe('deploy config', () => {
@@ -24,6 +26,10 @@ describe('deploy config', () => {
     expect(config.routes).toEqual([{ pattern: 'drop.example.dev', custom_domain: true }])
     expect(config.d1_databases?.[0]?.database_id).toBe(env.D1_DATABASE_ID)
     expect(config.d1_databases?.[0]?.binding).toBe('DB')
+    expect(config.vars).toMatchObject({
+      ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com',
+      ACCESS_AUD: 'aud-1234',
+    })
     // everything else comes from wrangler.toml unchanged
     expect(config.assets).toEqual(base.assets)
     expect(config.name).toBe(base.name)
@@ -47,6 +53,9 @@ describe('deploy config', () => {
       { ...env, DROP_DOMAIN: 'https://drop.example.dev' },
       { ...env, D1_DATABASE_ID: undefined },
       { ...env, D1_DATABASE_ID: 'drop-db' },
+      { ...env, ACCESS_TEAM_DOMAIN: undefined },
+      { ...env, ACCESS_TEAM_DOMAIN: 'evil.example' },
+      { ...env, ACCESS_AUD: '' },
     ]) {
       expect(() => deployConfig(base, bad), JSON.stringify(bad)).toThrow(DeployConfigError)
     }

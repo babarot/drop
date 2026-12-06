@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Deprecated
+
+The stdio MCP server was removed with the CLI (ADR-021).
 
 ## Context
 

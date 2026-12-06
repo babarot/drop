@@ -13,8 +13,7 @@
     "format": "biome format --write .",
     "test": "pnpm build && vitest run && pnpm test:bun",
     "test:bun": "bun --bun vitest run --config vitest.bun.config.ts",
-    "cli": "bun cli/main.ts",
-    "build:cli": "pnpm build && bun scripts/build-cli.ts",
+    "serve": "bun cli/main.ts serve",
     "migrate:local": "wrangler d1 migrations apply drop-db --local",
     "migrate:remote": "wrangler d1 migrations apply drop-db --remote",
     "deploy:config": "bun scripts/deploy-config.ts",
@@ -27,6 +26,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.13.11",
+    "jose": "^6.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

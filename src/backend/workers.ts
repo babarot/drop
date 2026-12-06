@@ -1,9 +1,9 @@
-// The Workers backend: D1 + R2 + drop's own token (production, wrangler dev and tests)
+// The Workers backend: D1 + R2 + Cloudflare Access (production, wrangler dev and tests)
 
 import type { BatchItem } from 'drizzle-orm/batch'
 import { drizzle } from 'drizzle-orm/d1'
 import { developmentAuth, testAuth } from '../middleware/admin'
-import { tokenAuth } from './token-auth'
+import { accessAuth } from './access-auth'
 import {
   type AuthProvider,
   type Backend,
@@ -19,10 +19,9 @@ export interface Env {
   DB: D1Database
   BUCKET: R2Bucket
   ASSETS: Fetcher
-  // Secrets for admin authentication (wrangler secret). Without them, or with them too short,
-  // nobody gets in as the admin
-  DROP_ADMIN_TOKEN?: string
-  DROP_SESSION_SECRET?: string
+  // The Access application that protects the admin (ADR-021). Without them nobody is the admin
+  ACCESS_TEAM_DOMAIN?: string
+  ACCESS_AUD?: string
   PREVIEW_SECRET: string
   ENVIRONMENT?: string
 }
@@ -83,9 +82,9 @@ function r2Blobs(bucket: R2Bucket): BlobStore {
 export function authFor(env: Env): AuthProvider {
   if (env.ENVIRONMENT === 'development') return developmentAuth
   if (env.ENVIRONMENT === 'test') return testAuth
-  return tokenAuth({
-    adminToken: env.DROP_ADMIN_TOKEN ?? '',
-    sessionSecret: env.DROP_SESSION_SECRET ?? '',
+  return accessAuth({
+    teamDomain: env.ACCESS_TEAM_DOMAIN ?? '',
+    audience: env.ACCESS_AUD ?? '',
   })
 }
 

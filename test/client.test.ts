@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError, createClient, StaleBaseError } from '../shared/client'
 import { sendPatch, sendTree } from '../shared/upload'
 
-// The shared API client against the real routes: what the admin app and the CLI rely on
+// The shared API client against the real routes: what the admin app relies on
 
 const client = createClient({
   baseUrl: 'https://drop.test',

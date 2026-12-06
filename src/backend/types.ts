@@ -68,11 +68,13 @@ export interface BlobStore {
 
 export type DropContext = Context<DropEnv>
 
-// Who is calling /api/* (ADR-017): the admin's browser session, which may do everything, or a
-// client token, which may do what its scopes allow
-export type Principal = { kind: 'session' } | { kind: 'token'; id: string; scopes: Scope[] }
+// Who is calling /api/* (ADR-021): the admin (signed in through Cloudflare Access, or with drop
+// serve's one-time URL), who may do everything, or an AI client through the MCP server, which may
+// do what its scopes allow
+export type Principal = { kind: 'session' } | { kind: 'oauth'; scopes: Scope[] }
 
-// Admin authentication (drop's own token, or the stand-ins for development and tests)
+// Admin authentication (Cloudflare Access, drop serve's one-time URL, or the stand-ins for
+// development and tests)
 export interface AuthProvider {
   // The gatekeeper for /api/*. Who is calling, or the response to refuse the request with
   guardApi(c: DropContext): Promise<Principal | Response>
@@ -81,10 +83,9 @@ export interface AuthProvider {
   apiSessionExpiry(c: DropContext): Promise<number>
   // On the public side (/p/:id), the admin's session expiry (Unix seconds). null if not the admin
   adminSessionExpiry(c: DropContext): Promise<number | null>
-  // Browser login (GET /login, POST /login, POST /logout). Only authentication with drop's own
-  // token has these. Without them (development and tests), GET /login redirects to /sites
+  // Browser login (GET /login, POST /logout). Only drop serve has these. Without them (Access,
+  // development and tests), GET /login redirects to /sites, where Access signs the browser in
   loginPage?(c: DropContext): Promise<Response>
-  loginSubmit?(c: DropContext): Promise<Response>
   logout?(c: DropContext): Promise<Response>
 }
 

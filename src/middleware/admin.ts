@@ -1,11 +1,11 @@
 import { getCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
+import { SCOPES, type Scope } from '../../shared/api'
 import type { AuthProvider, DropContext, DropEnv } from '../backend/types'
-import { bearerPrincipal } from '../lib/client-tokens'
 
-// Who the admin is, as the routes see it. The AuthProvider in the Backend decides it: drop's own
-// token in production and drop serve (src/backend/token-auth.ts), and the two below in local
-// development and tests.
+// Who the admin is, as the routes see it. The AuthProvider in the Backend decides it: Cloudflare
+// Access in production (src/backend/access-auth.ts), the one-time URL in drop serve
+// (src/backend/serve-auth.ts), and the two below in local development and tests.
 
 // development and test have no admin session to follow, so assume a length for it
 const LOCAL_SESSION_SECONDS = 60 * 60
@@ -22,14 +22,22 @@ export const developmentAuth: AuthProvider = {
 // The cookie the tests send to be the admin on the public side
 export const TEST_ADMIN_COOKIE = 'drop_test_admin'
 
+// The header the tests send to call /api/* as an MCP client with these scopes (comma separated).
+// Only testAuth reads it, and testAuth is used only in tests (ENVIRONMENT=test and the Bun test
+// backend), never in production
+export const TEST_SCOPES_HEADER = 'X-Drop-Test-Scopes'
+
 // Tests. To reproduce both visitors and the admin, the public side treats "the test admin cookie
-// exists" as the admin. On /api/*, a client token is checked as in production, so the scope tests
-// run on both backends; without one, the request is the admin's session
+// exists" as the admin. On /api/*, the request is the admin unless it names scopes, so the scope
+// checks run on both backends
 export const testAuth: AuthProvider = {
   async guardApi(c) {
-    const bearer = await bearerPrincipal(c)
-    if (bearer === null) return c.json({ error: 'unauthorized' }, 401)
-    return bearer ?? { kind: 'session' }
+    const raw = c.req.header(TEST_SCOPES_HEADER)
+    if (raw === undefined) return { kind: 'session' }
+    const scopes = raw
+      .split(',')
+      .filter((s): s is Scope => (SCOPES as readonly string[]).includes(s))
+    return { kind: 'oauth', scopes }
   },
   apiSessionExpiry: async () => localSession(),
   adminSessionExpiry: async (c) => (getCookie(c, TEST_ADMIN_COOKIE) ? localSession() : null),

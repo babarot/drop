@@ -5,7 +5,7 @@ export const sites = sqliteTable('sites', {
   // title: a label for humans. Always derived from the current content (<title> tag ?? sourceName)
   title: text('title').notNull(),
   // sourceName: the Site's name, unique across Sites. Taken from the dropped file's name (without
-  // extension) unless given. Used to match re-drops, to name a Site in the CLI and as the download
+  // extension) unless given. Used to match re-drops, to name a Site to the MCP tools and as the download
   // name, and unchanged by a replace
   sourceName: text('source_name').notNull().unique(),
   size: integer('size').notNull(),
@@ -73,27 +73,3 @@ export type SiteRow = typeof sites.$inferSelect
 export type VersionRow = typeof versions.$inferSelect
 export type VersionFileRow = typeof versionFiles.$inferSelect
 export type FolderRow = typeof folders.$inferSelect
-
-// Client tokens (migrations/0002_client_tokens.sql). Only the SHA-256 of a token is stored
-export const tokens = sqliteTable('tokens', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  tokenHash: text('token_hash').notNull().unique(),
-  // Space-separated scopes (shared/api.ts SCOPES)
-  scopes: text('scopes').notNull(),
-  createdAt: text('created_at').notNull(),
-  lastUsedAt: text('last_used_at'),
-})
-
-// One-time codes of the browser login, written by the admin's approval and used up by the
-// client's exchange
-export const authCodes = sqliteTable('auth_codes', {
-  codeHash: text('code_hash').primaryKey(),
-  challenge: text('challenge').notNull(),
-  name: text('name').notNull(),
-  scopes: text('scopes').notNull(),
-  expiresAt: text('expires_at').notNull(),
-  usedAt: text('used_at'),
-})
-
-export type TokenRow = typeof tokens.$inferSelect

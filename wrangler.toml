@@ -34,7 +34,7 @@ binding = "BUCKET"
 bucket_name = "drop-files"
 
 [vars]
-# Admin authentication is drop's own token: set DROP_ADMIN_TOKEN and DROP_SESSION_SECRET with
-# wrangler secret. Without them no admin can sign in
+# Admin authentication is Cloudflare Access: a deployment sets ACCESS_TEAM_DOMAIN and ACCESS_AUD
+# (scripts/deploy-config.ts). Without them no admin can sign in
 # Register PREVIEW_SECRET with wrangler secret put PREVIEW_SECRET
 # For local development, set ENVIRONMENT=development in .dev.vars

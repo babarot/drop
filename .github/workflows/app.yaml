@@ -42,8 +42,6 @@ jobs:
       - run: pnpm lint
       # test builds, then runs vitest (the test script in package.json)
       - run: pnpm test
-      # Check the single binary (drop serve and the CLI) builds. test already built the admin SPA
-      - run: bun scripts/build-cli.ts
 
   deploy:
     name: Deploy
@@ -85,6 +83,8 @@ jobs:
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
           D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
           R2_BUCKET: ${{ vars.R2_BUCKET }}
+          ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ vars.ACCESS_AUD }}
       # Apply any new migrations to the production D1 automatically. Idempotent.
       # Only additive migrations may ship in a single push (split breaking changes into
       # expand -> deploy -> contract)
