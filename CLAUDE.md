@@ -37,7 +37,7 @@ When adding a new concept, update the glossary before the code.
   runs the same tests on the Bun backend with `pnpm test:bun`. Requires Bun)
 - `pnpm dev` starts it locally (port 8788)
 - `mise run preview` serves this checkout with a throwaway data directory (port 8790) to check a change in the browser.
-  It prints the admin login URL
+  It prints the admin login URL. `--dir ~/drop` creates a Site from each HTML file and subdirectory there
 
 ## Invariants
 

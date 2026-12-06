@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 #MISE description="Serve this checkout on localhost with a throwaway data directory, to check a change in the browser"
 #USAGE flag "--port <port>" default="8790" help="Port for drop serve"
+#USAGE flag "--dir <dir>" help="Directory whose HTML files and subdirectories become Sites (e.g. ~/drop)"
 #
 # Starts drop serve from this checkout with a throwaway data directory and prints the admin login
 # URL. The data lives in a work directory under $TMPDIR, so the default drop serve data is never
-# touched. It starts empty: drop Sites into the admin UI to try a change.
+# touched. Without --dir it starts empty: drop Sites into the admin UI to try a change. With --dir,
+# each HTML file and each subdirectory in it is created as a Site with drop site create. They are
+# copied into the work directory first, so nothing is written into --dir (site create leaves a
+# marker in a directory it sends).
 #
 # The work directory is fixed per port and recreated on every start. Removing it on exit alone is
 # not enough: on Ctrl-C mise exits at once and takes this script down while the trap is running.
@@ -14,6 +18,9 @@ set -euo pipefail
 port="${usage_port:-8790}"
 # The port names the work directory removed below, so it must be a plain number
 [[ "$port" =~ ^[0-9]+$ ]] || { echo "preview: invalid --port: $port" >&2; exit 1; }
+dir="${usage_dir:-}"
+dir="${dir/#\~/$HOME}"
+[[ -z "$dir" || -d "$dir" ]] || { echo "preview: no such directory: $dir" >&2; exit 1; }
 
 work="${TMPDIR:-/tmp}"
 work="${work%/}/drop-preview-$port"
@@ -45,6 +52,26 @@ until grep -q '^admin login:' "$work/serve.log"; do
   fi
   sleep 0.2
 done
+
+if [[ -n "$dir" ]]; then
+  # The CLI talks to this drop serve with the client token it left in its data directory
+  export DROP_URL="http://127.0.0.1:$port" DROP_CONFIG_DIR="$work/config"
+  DROP_TOKEN="$(cat "$work/data/client-token")"
+  export DROP_TOKEN
+  mkdir -p "$work/src"
+  created=0
+  for entry in "$dir"/*; do
+    name="$(basename "$entry")"
+    [[ -d "$entry" || "$name" == *.html || "$name" == *.htm ]] || continue
+    cp -R "$entry" "$work/src/$name"
+    if bun cli/main.ts site create "$work/src/$name" > /dev/null 2>> "$work/seed.log"; then
+      created=$((created + 1))
+    else
+      echo "preview: skipped $name ($(tail -1 "$work/seed.log"))" >&2
+    fi
+  done
+  echo "created $created sites from $dir"
+fi
 
 grep '^admin login:' "$work/serve.log"
 echo "Ctrl-C to stop (the data is removed)"
