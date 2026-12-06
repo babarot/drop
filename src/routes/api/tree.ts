@@ -25,7 +25,6 @@ import {
   SiteExistsError,
   SourceNameTakenError,
   StaleBaseError,
-  siteHasHistory,
 } from '../../lib/versions'
 import { need } from '../../middleware/scope'
 import {
