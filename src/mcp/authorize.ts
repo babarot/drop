@@ -23,9 +23,11 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.ch
 
 function page(title: string, body: string, status = 200, headers = new Headers()): Response {
   headers.set('Content-Type', 'text/html; charset=utf-8')
+  // No form-action: browsers apply it to the redirect that follows the form, and Allow redirects
+  // to the client's own address (a loopback port), which 'self' would block
   headers.set(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
   )
   headers.set('Cache-Control', 'no-store')
   headers.set('Referrer-Policy', 'same-origin')

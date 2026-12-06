@@ -79,6 +79,8 @@ describe('connecting an MCP client', () => {
 
     const consent = await call(authorizeUrl(challenge))
     expect(consent.status).toBe(200)
+    // form-action would also block the redirect to the client's loopback address after Allow
+    expect(consent.headers.get('Content-Security-Policy')).not.toContain('form-action')
     const html = await consent.text()
     expect(html).toContain('Allow Test client to use drop?')
     expect(html).toContain('read every Site, private ones included')
