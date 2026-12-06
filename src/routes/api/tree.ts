@@ -249,7 +249,14 @@ treeRoutes.put('/sites/:id/file', need('write'), async (c) => {
   // base is required, as for every change to a Site: the version the sender started from
   const base = Number(upload.form.get('base'))
   if (!Number.isInteger(base) || base < 1) return c.json({ error: 'base is required' }, 400)
-  if ((await latestVersion(c.var.backend, id)) !== base) {
+  // The Entry path and the files carried over come from base itself, not from the Site row or the
+  // current tree, so a commit landing meanwhile cannot mix its tree into this one (the batch then
+  // refuses the stale base)
+  const [baseRow] = await db
+    .select()
+    .from(versions)
+    .where(and(eq(versions.siteId, id), eq(versions.version, base)))
+  if (!baseRow || (await latestVersion(c.var.backend, id)) !== base) {
     return c.json({ error: 'the site was updated elsewhere' }, 409)
   }
 
@@ -257,13 +264,14 @@ treeRoutes.put('/sites/:id/file', need('write'), async (c) => {
   // overwrite it. title is derived again from the new body (falls back to sourceName without
   // <title>)
   const title = (await extractHtmlTitle(upload.file)) ?? row.sourceName
-  // Replace only the Entry and carry the other files over from the current tree
-  const entry = await putEntry(c.var.backend, id, row.entryPath, upload.file)
-  const current = await listFiles(c.var.backend, id)
-  const files = [...current.filter((f) => f.path !== row.entryPath).map(toNewFile), entry]
+  // Replace only the Entry and carry the other files over from base
+  const entryPath = baseRow.entryPath
+  const entry = await putEntry(c.var.backend, id, entryPath, upload.file)
+  const current = await listFiles(c.var.backend, id, base)
+  const files = [...current.filter((f) => f.path !== entryPath).map(toNewFile), entry]
   try {
     const committed = await commitVersion(c.var.backend, row, {
-      entryPath: row.entryPath,
+      entryPath,
       files,
       title,
       base,

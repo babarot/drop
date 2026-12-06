@@ -41,7 +41,12 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
   const [historySite, setHistorySite] = useState<SiteMeta | null>(null)
-  const [previewSite, setPreviewSite] = useState<SiteMeta | null>(null)
+  // The sheet shows the Site as the list has it now, so its version (the base of a replace from the
+  // sheet) follows every reload. The snapshot is the fallback while the list does not have it
+  const [previewSnapshot, setPreviewSite] = useState<SiteMeta | null>(null)
+  const previewSite = previewSnapshot
+    ? (sites.find((s) => s.id === previewSnapshot.id) ?? previewSnapshot)
+    : null
   const [filesSite, setFilesSite] = useState<SiteMeta | null>(null)
   // Folder bar selection (null = all). It is the list's filter itself
   const [folder, setFolder] = useState<FolderSelection>(null)
@@ -292,12 +297,7 @@ export function App() {
           onCopied={() => setToast({ message: 'Copied the URL' })}
           onShareLink={handleShareLink}
           onClose={() => setPreviewSite(null)}
-          onTogglePublished={(p) => {
-            void handleTogglePublished(p)
-            setPreviewSite((prev) =>
-              prev && prev.id === p.id ? { ...prev, published: !prev.published } : prev,
-            )
-          }}
+          onTogglePublished={(p) => void handleTogglePublished(p)}
           onDelete={(p) => {
             void handleDelete(p).then((deleted) => {
               if (deleted) setPreviewSite(null)

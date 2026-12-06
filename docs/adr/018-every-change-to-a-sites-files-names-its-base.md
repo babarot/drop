@@ -27,6 +27,11 @@ either, so a client could not always know what to send.
 - Changing a Site's metadata (`PATCH /api/sites/:id`: Folder, visibility) takes no `base`; it does
   not touch the files.
 
+This replaces, in ADR-011's Decision, "A commit that names a `base` Version is refused with 409
+when the Site has moved past it": every such commit names one. ADR-011's rule that a client sends
+the Version it started from, never the latest Version fetched just before sending, still holds; the
+one exception is a user who asks to overwrite, below.
+
 ## Alternatives
 
 - Keeping `base` optional and leaving it to clients: a client that leaves it out gets no error, so

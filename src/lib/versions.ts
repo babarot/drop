@@ -60,7 +60,8 @@ export interface NewVersion {
   // a concurrent replace pruned it, a NOT NULL violation rolls back the whole batch (so we never
   // commit a version with zero rows pointing at a tree whose source objects are gone)
   source?: { version: number; entryPath: string }
-  // The version the change was based on (PATCH /tree). Inside the batch, check that the latest is
+  // The version the change was based on (every change from client content, ADR-018). Inside the
+  // batch, check that the latest is
   // still this number, and if not, a NOT NULL violation rolls back the whole batch (so a tree built
   // from a stale list is never silently stacked on top of a replace made in another tab)
   base?: number
@@ -219,7 +220,7 @@ export async function commitVersion(
   return { site: updated, version }
 }
 
-// The base of PATCH /tree was no longer the latest by the time of the batch
+// A change's base was no longer the latest by the time of the batch
 export class StaleBaseError extends Error {
   constructor() {
     super('base version is not current')

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { SiteMeta } from '../../shared/api'
+import { StaleBaseError } from './api'
 import type { SiteDraft } from './lib/ingest'
 import type { UploadItem } from './types'
 
@@ -91,7 +92,18 @@ export function useUploadQueue() {
         remove(key)
         return result
       } catch (e) {
-        patch(key, { state: 'error', message: e instanceof Error ? e.message : fallbackMessage })
+        // A stale base (the Site changed since it was shown) is not retried: sending the same base
+        // fails again, and taking the latest instead would overwrite a change unseen (ADR-018)
+        const stale = e instanceof StaleBaseError
+        patch(key, {
+          state: 'error',
+          message: stale
+            ? 'It was updated elsewhere. Drop it again to update the latest version'
+            : e instanceof Error
+              ? e.message
+              : fallbackMessage,
+          ...(stale ? { retryable: false } : {}),
+        })
         return null
       } finally {
         bumpDone()

@@ -161,8 +161,7 @@ export function createClient(opts: ClientOptions = {}) {
       await request(`/sites/${id}`, { method: 'DELETE' })
     },
 
-    // Replace the Entry with one HTML file, keeping the other files
-    // Replace the Entry, on top of base (the Version the change was made on). StaleBaseError if
+    // Replace the Entry with one HTML file, keeping the other files, on top of base (the Version the change was made on). StaleBaseError if
     // base is not the latest
     async replaceEntry(id: string, file: File, base: number): Promise<SiteMeta> {
       const form = new FormData()
