@@ -117,7 +117,10 @@ function page(c: DropContext, html: string, status: 200 | 401 | 403 | 503) {
     "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   )
   c.header('Cache-Control', 'no-store')
-  c.header('Referrer-Policy', 'no-referrer')
+  // Not no-referrer: with it, browsers send Origin: null on the form's POST, and the login refuses
+  // that (sameOrigin). same-origin still sends nothing to other sites, and the page loads nothing
+  // from them
+  c.header('Referrer-Policy', 'same-origin')
   return c.html(html, status)
 }
 

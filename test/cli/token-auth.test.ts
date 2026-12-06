@@ -86,6 +86,8 @@ describe('browser login', () => {
     // The drop serve hint is only for drop serve
     expect(html).not.toContain('admin-token file')
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'none'")
+    // Not no-referrer: with it, a browser posts the form with Origin: null, which the login refuses
+    expect(res.headers.get('Referrer-Policy')).toBe('same-origin')
   })
 
   it('sets a strict, http-only cookie for the right token and refuses a wrong one', async () => {
