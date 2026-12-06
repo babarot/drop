@@ -86,6 +86,35 @@ export async function siteCreate(
 
 const isHtml = (path: string) => /\.html?$/i.test(path)
 
+// Create a one-page Site from HTML text, for an agent that wrote the page without a file. The
+// name is required: there is no file name to take it from
+export async function siteCreateFromHtml(
+  ctx: Context,
+  html: string,
+  opts: { name: string; folder?: string },
+): Promise<SiteMeta> {
+  const folder = await resolveFolder(ctx, opts.folder)
+  const site = await ctx.client.createSite(new File([html], 'index.html'), {
+    sourceName: opts.name,
+    ...(folder ? { folderId: folder.id } : {}),
+  })
+  ctx.say(`created ${site.sourceName} (version ${site.version})`)
+  return site
+}
+
+// Replace a Site's Entry with HTML text, on top of base
+export async function siteUploadHtml(
+  ctx: Context,
+  ref: string,
+  html: string,
+  base: number,
+): Promise<SiteMeta> {
+  const site = await resolveSite(ctx, ref)
+  const updated = await ctx.client.replaceEntry(site.id, new File([html], 'index.html'), base)
+  ctx.say(`updated ${updated.sourceName} to version ${updated.version}`)
+  return updated
+}
+
 // Change a Site with a file (its Entry) or a directory (the whole tree). base is the Version the
 // change was made on (ADR-018): --base, else the directory's marker. --force sends the latest
 // instead, overwriting whatever was saved since

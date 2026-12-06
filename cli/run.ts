@@ -6,8 +6,8 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { SCOPES, type Scope } from '../shared/api'
-import { ApiError, createClient } from '../shared/client'
+import { matchCode, SCOPES, type Scope } from '../shared/api'
+import { ApiError, type Client, createClient } from '../shared/client'
 import * as cmd from './commands'
 import {
   ConfigError,
@@ -21,6 +21,7 @@ import {
 } from './config'
 import { embedded } from './embedded'
 import { browserLogin, defaultClientName, openInBrowser } from './login'
+import { serveMcp } from './mcp'
 
 const USAGE = `usage: drop <command> [flags]
 
@@ -42,6 +43,7 @@ const USAGE = `usage: drop <command> [flags]
 
   folder list | folder create <name> | folder rename <folder> <name> | folder delete <folder>
 
+  mcp [--url U]                    run an MCP server on stdio for agents, with this CLI's login
   version                          print the version of this binary
 
   <site> is a Site's id or its source name. Every site and folder command takes --url U and --json.
@@ -76,6 +78,28 @@ function context(urlFlag: string | undefined, json: boolean): cmd.Context {
     ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
   })
   return { url, client, say: json ? () => {} : (line) => console.log(line) }
+}
+
+// The login drop mcp starts from a tool call. It asks for read and write only: publishing and
+// deleting are left to the user. The token is stored as this machine's login to that drop, as
+// drop auth login does
+async function mcpLogin(url: string, shown: (page: string, code: string) => void): Promise<Client> {
+  const got = await browserLogin({
+    url,
+    name: `${defaultClientName()} (mcp)`,
+    scopes: ['read', 'write'],
+    open: (page) => {
+      shown(page, matchCode(new URL(page).searchParams.get('challenge') ?? ''))
+      // stdout is the protocol, and a failure to open is told by the page URL already
+      openInBrowser(page, () => {})
+    },
+    say: () => {},
+  })
+  const creds = readCredentials()
+  creds.hosts[url] = { token: got.token, id: got.id, name: got.name, scopes: got.scopes }
+  creds.default ??= url
+  writeCredentials(creds)
+  return createClient({ baseUrl: url, headers: { Authorization: `Bearer ${got.token}` } })
 }
 
 function parseScopes(raw: string | undefined): Scope[] {
@@ -269,6 +293,15 @@ export async function main(argv: string[]): Promise<number> {
       break
     case 'serve':
       return serve(flags)
+    case 'mcp': {
+      // stdout is the protocol: nothing is printed for a person
+      const ctx = { ...context(flags.url, true), say: () => {} }
+      await serveMcp(ctx, explain, {
+        loggedIn: target(flags.url).token !== undefined,
+        login: (shown) => mcpLogin(ctx.url, shown),
+      })
+      return 0
+    }
     case 'version':
       console.log(embedded()?.version ?? 'dev')
       return 0

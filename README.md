@@ -107,6 +107,21 @@ then client tokens). `drop serve` also gives the CLI on the same machine a
 token of its own, so no login is needed there. Credentials are kept in
 `$XDG_CONFIG_HOME/drop/credentials.json`, readable only by you.
 
+## MCP
+
+`drop mcp` runs an MCP server on stdio with the CLI's login, for agents such as
+Claude Code and Codex. Its tools create, upload, get, list, download and move
+sites, and pass local files by path. It has no tool that deletes, publishes or
+makes a site private: those are left to you, in the admin app or the CLI.
+
+```sh
+claude mcp add drop -- drop mcp
+```
+
+Without a login, the first tool call opens the browser login with `read` and
+`write` only, and returns the approval page for you to open if the browser did
+not.
+
 ## Running drop on your machine
 
 `drop serve [--port N]` runs the same drop on `127.0.0.1` (default port 8789),
