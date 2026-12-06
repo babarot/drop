@@ -27,6 +27,7 @@ import {
   StaleBaseError,
   siteHasHistory,
 } from '../../lib/versions'
+import { need } from '../../middleware/scope'
 import {
   latestVersion,
   parseHtmlUpload,
@@ -43,7 +44,7 @@ export const treeRoutes = new Hono<DropEnv>()
 // The query before sending: returns the hashes of objects the Site does not have. Accepted even
 // without a Site row (a new Site puts its objects before the Commit). Looks them up in one list
 // instead of a HEAD per object
-treeRoutes.post('/sites/:id/objects/missing', async (c) => {
+treeRoutes.post('/sites/:id/objects/missing', need('write'), async (c) => {
   const id = c.req.param('id')
   if (!SITE_ID_RE.test(id)) return c.json({ error: 'invalid site id' }, 400)
   const body = await readBody(c, MissingObjectsRequest)
@@ -55,7 +56,7 @@ treeRoutes.post('/sites/:id/objects/missing', async (c) => {
 // Sending an object. The content is the raw body, and R2 verifies the hash before writing
 // (nothing is left if it does not match). An existing object is not overwritten. Accepted even
 // without a Site row (for the same reason as missing)
-treeRoutes.put('/sites/:id/objects/:sha256', async (c) => {
+treeRoutes.put('/sites/:id/objects/:sha256', need('write'), async (c) => {
   const id = c.req.param('id')
   const sha256 = c.req.param('sha256')
   if (!SITE_ID_RE.test(id)) return c.json({ error: 'invalid site id' }, 400)
@@ -87,7 +88,7 @@ treeRoutes.put('/sites/:id/objects/:sha256', async (c) => {
 // base (optional) is the version the sender started from. As with PATCH /tree, if it is not the
 // latest, 409 and nothing is committed (so a CLI push cannot overwrite changes on drop's side
 // with stale content)
-treeRoutes.put('/sites/:id/tree', async (c) => {
+treeRoutes.put('/sites/:id/tree', need('write'), async (c) => {
   const id = c.req.param('id')
   if (!SITE_ID_RE.test(id)) return c.json({ error: 'invalid site id' }, 400)
   const parsed = await readBody(c, TreePut)
@@ -161,7 +162,7 @@ treeRoutes.put('/sites/:id/tree', async (c) => {
 
 // The current version's tree (entry point of the file tree dialog). version is the base for
 // PATCH /tree
-treeRoutes.get('/sites/:id/files', async (c) => {
+treeRoutes.get('/sites/:id/files', need('read'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [v] = await db
@@ -182,7 +183,7 @@ treeRoutes.get('/sites/:id/files', async (c) => {
 // See src/lib/tree-patch.ts. The changes are applied to the base version's tree and committed
 // after checking inside the batch that base is still the latest. If not, 409 (the dialog reloads
 // the list)
-treeRoutes.patch('/sites/:id/tree', async (c) => {
+treeRoutes.patch('/sites/:id/tree', need('write'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))
@@ -241,7 +242,7 @@ treeRoutes.patch('/sites/:id/tree', async (c) => {
 
 // Replace: add a new version and move the latest pointer to it.
 // id, sourceName and published are kept, and title is derived again from the new body
-treeRoutes.put('/sites/:id/file', async (c) => {
+treeRoutes.put('/sites/:id/file', need('write'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))

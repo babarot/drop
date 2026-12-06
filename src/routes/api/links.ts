@@ -7,6 +7,7 @@ import { sites } from '../../db/schema'
 import { encodePath } from '../../lib/delivery'
 import { createViewToken, createViewTokenUntil, SHARE_TTL_SECONDS } from '../../lib/view-token'
 import { apiSessionExpiry } from '../../middleware/admin'
+import { need, sessionOnly } from '../../middleware/scope'
 import { filesBaseFor } from './helpers'
 
 export const linkRoutes = new Hono<DropEnv>()
@@ -14,7 +15,7 @@ export const linkRoutes = new Hono<DropEnv>()
 // Issue the URL of the Entry that the preview sheet (admin UI) puts in its iframe.
 // Private sites are authorized with the same short-lived token as the shell (/p/:id),
 // leaving the delivery side's authorization logic and CSP headers untouched
-linkRoutes.get('/sites/:id/preview-url', async (c) => {
+linkRoutes.get('/sites/:id/preview-url', sessionOnly, async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))
@@ -30,7 +31,7 @@ linkRoutes.get('/sites/:id/preview-url', async (c) => {
 // version and Path appended. The token has the history scope and covers every version of the
 // Site. Its expiry matches the admin's session (as in filesBaseFor). Even for a published
 // Site, past versions open only with this token (/:id/h in src/routes/view.ts)
-linkRoutes.get('/sites/:id/history-base', async (c) => {
+linkRoutes.get('/sites/:id/history-base', sessionOnly, async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))
@@ -50,7 +51,7 @@ linkRoutes.get('/sites/:id/history-base', async (c) => {
 // preview-url returns a relative URL for an iframe src, whereas this value is copied to the
 // clipboard and handed to someone else, so it returns an absolute URL.
 // It only stops working by expiring; there is no way to revoke an issued link individually
-linkRoutes.get('/sites/:id/share-link', async (c) => {
+linkRoutes.get('/sites/:id/share-link', need('publish'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))

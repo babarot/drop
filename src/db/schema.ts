@@ -73,3 +73,27 @@ export type SiteRow = typeof sites.$inferSelect
 export type VersionRow = typeof versions.$inferSelect
 export type VersionFileRow = typeof versionFiles.$inferSelect
 export type FolderRow = typeof folders.$inferSelect
+
+// Client tokens (migrations/0002_client_tokens.sql). Only the SHA-256 of a token is stored
+export const tokens = sqliteTable('tokens', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  // Space-separated scopes (shared/api.ts SCOPES)
+  scopes: text('scopes').notNull(),
+  createdAt: text('created_at').notNull(),
+  lastUsedAt: text('last_used_at'),
+})
+
+// One-time codes of the browser login, written by the admin's approval and used up by the
+// client's exchange
+export const authCodes = sqliteTable('auth_codes', {
+  codeHash: text('code_hash').primaryKey(),
+  challenge: text('challenge').notNull(),
+  name: text('name').notNull(),
+  scopes: text('scopes').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  usedAt: text('used_at'),
+})
+
+export type TokenRow = typeof tokens.$inferSelect

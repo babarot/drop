@@ -7,9 +7,15 @@ import type { DropContext, DropEnv } from './backend/types'
 import { requireAdmin } from './middleware/admin'
 import { csrfGuard } from './middleware/csrf'
 import { api } from './routes/api'
+import { auth } from './routes/auth'
 import { view } from './routes/view'
 
 export const app = new Hono<DropEnv>()
+
+// The token exchange of the browser login takes no credential (ADR-017). It is registered before the
+// admin's gatekeeper so that the gatekeeper never runs for it; it still needs the CSRF header
+app.use('/api/auth/token', csrfGuard)
+app.route('/api/auth', auth)
 
 // Protected namespace: only the admin (src/middleware/admin.ts)
 app.use('/api/*', csrfGuard, requireAdmin)

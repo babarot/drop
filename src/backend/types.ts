@@ -6,6 +6,7 @@
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
 import type { Context } from 'hono'
+import type { Scope } from '../../shared/api'
 
 // The Drizzle DB used by shared code. The D1 driver is async and the bun:sqlite driver is sync,
 // but both let a built query be awaited, so the type follows the async one
@@ -67,10 +68,14 @@ export interface BlobStore {
 
 export type DropContext = Context<DropEnv>
 
+// Who is calling /api/* (ADR-017): the admin's browser session, which may do everything, or a
+// client token, which may do what its scopes allow
+export type Principal = { kind: 'session' } | { kind: 'token'; id: string; scopes: Scope[] }
+
 // Admin authentication (drop's own token, or the stand-ins for development and tests)
 export interface AuthProvider {
-  // The gatekeeper for /api/*. null to let the request through, or the response to refuse it with
-  guardApi(c: DropContext): Promise<Response | null>
+  // The gatekeeper for /api/*. Who is calling, or the response to refuse the request with
+  guardApi(c: DropContext): Promise<Principal | Response>
   // The session expiry (Unix seconds) of a request that passed /api/*. Used as the expiry of the
   // admin's View tokens (ADR-002)
   apiSessionExpiry(c: DropContext): Promise<number>
@@ -95,7 +100,7 @@ export interface Backend {
   defer(promise: Promise<unknown>): void
 }
 
-export type DropEnv = { Variables: { backend: Backend } }
+export type DropEnv = { Variables: { backend: Backend; principal: Principal } }
 
 // Read without conditions (a body always comes back). null if the key does not exist
 export async function readBlob(blobs: BlobStore, key: string): Promise<BlobBody | null> {

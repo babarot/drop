@@ -9,12 +9,13 @@ import { sites, type VersionRow, versionFiles, versions } from '../../db/schema'
 import { decodeFilePath } from '../../lib/delivery'
 import { findFile, listFiles } from '../../lib/files'
 import { commitVersion, RestoreSourceGoneError } from '../../lib/versions'
+import { need } from '../../middleware/scope'
 import { parseVersion, readBody, toFileMetas, toMeta, toNewFile } from './helpers'
 
 export const versionRoutes = new Hono<DropEnv>()
 
 // The list of versions (entry point of the history UI)
-versionRoutes.get('/sites/:id/versions', async (c) => {
+versionRoutes.get('/sites/:id/versions', need('read'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))
@@ -46,7 +47,7 @@ versionRoutes.get('/sites/:id/versions', async (c) => {
 
 // A version's file list and Entry (for the per-file diff in history and the entry point of the 4c
 // file tree)
-versionRoutes.get('/sites/:id/versions/:version/files', async (c) => {
+versionRoutes.get('/sites/:id/versions/:version/files', need('read'), async (c) => {
   const id = c.req.param('id')
   const vn = parseVersion(c.req.param('version'))
   if (vn === null) return c.json({ error: 'invalid version' }, 400)
@@ -68,7 +69,7 @@ versionRoutes.get('/sites/:id/versions/:version/files', async (c) => {
 // client decides from the kind of Path whether to read it as text. A Path may contain # or ?, so
 // decode it segment by segment from the URL path rather than c.req.param (same rule as
 // decodeFilePath in delivery)
-versionRoutes.get('/sites/:id/versions/:version/files/*', async (c) => {
+versionRoutes.get('/sites/:id/versions/:version/files/*', need('read'), async (c) => {
   const id = c.req.param('id')
   const vn = parseVersion(c.req.param('version'))
   if (vn === null) return c.json({ error: 'invalid version' }, 400)
@@ -90,7 +91,7 @@ versionRoutes.get('/sites/:id/versions/:version/files/*', async (c) => {
 // Copy the content of the given version (by default the one before the latest) and add it as a
 // new version (like git revert). History only moves forward, so a restore can itself be undone
 // by another restore
-versionRoutes.post('/sites/:id/restore', async (c) => {
+versionRoutes.post('/sites/:id/restore', need('write'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))

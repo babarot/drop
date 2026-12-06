@@ -58,6 +58,12 @@ async function login(url: string, token = TOKEN, origin = url) {
 
 const cookieOf = (res: Response) => (res.headers.get('Set-Cookie') ?? '').split(';')[0] as string
 
+const sha256Hex = async (text: string) =>
+  Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
+    (b) => b.toString(16).padStart(2, '0'),
+  ).join('')
+
 async function hmacHex(secret: string, text: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     'raw',
@@ -133,12 +139,51 @@ describe('browser login', () => {
   })
 })
 
-describe('the CLI token and misconfiguration', () => {
-  it('accepts the admin token as a bearer and still needs X-Drop-Request', async () => {
+describe('client tokens and misconfiguration', () => {
+  it('never accepts the admin token as a bearer', async () => {
     const url = start()
     const bearer = { Authorization: `Bearer ${TOKEN}` }
+    expect((await fetch(`${url}/api/sites`, { headers: { ...API, ...bearer } })).status).toBe(401)
+  })
+
+  it('gives a client its token through the browser login, with no credential on the exchange', async () => {
+    const url = start()
+    const cookie = cookieOf(await login(url))
+    const verifier = 'v'.repeat(64)
+    const challenge = await sha256Hex(verifier)
+    const approve = await fetch(`${url}/api/auth/approve`, {
+      method: 'POST',
+      headers: { ...API, Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge, port: 49152, name: 'test cli', scopes: ['read'] }),
+    })
+    expect(approve.status).toBe(200)
+    const { redirect } = (await approve.json()) as { redirect: string }
+    const callback = new URL(redirect)
+    expect(callback.origin).toBe('http://127.0.0.1:49152')
+    const code = callback.searchParams.get('code') as string
+
+    const exchange = (v: string) =>
+      fetch(`${url}/api/auth/token`, {
+        method: 'POST',
+        headers: { ...API, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, verifier: v }),
+      })
+    const res = await exchange(verifier)
+    expect(res.status).toBe(200)
+    const { token, scopes } = (await res.json()) as { token: string; scopes: string[] }
+    expect(scopes).toEqual(['read'])
+    // The code works once
+    expect((await exchange(verifier)).status).toBe(400)
+
+    const bearer = { Authorization: `Bearer ${token}` }
     expect((await fetch(`${url}/api/sites`, { headers: { ...API, ...bearer } })).status).toBe(200)
+    // Still needs X-Drop-Request
     expect((await fetch(`${url}/api/sites`, { headers: bearer })).status).toBe(403)
+    // read does not reach the token list, which is for the browser session only
+    expect((await fetch(`${url}/api/tokens`, { headers: { ...API, ...bearer } })).status).toBe(403)
+    // A bad bearer is refused even next to a good session cookie
+    const mixed = { ...API, Cookie: cookie, Authorization: 'Bearer nope' }
+    expect((await fetch(`${url}/api/sites`, { headers: mixed })).status).toBe(401)
   })
 
   it('locks everyone out when the admin token is too short', async () => {

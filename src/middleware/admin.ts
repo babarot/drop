@@ -1,6 +1,7 @@
 import { getCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import type { AuthProvider, DropContext, DropEnv } from '../backend/types'
+import { bearerPrincipal } from '../lib/client-tokens'
 
 // Who the admin is, as the routes see it. The AuthProvider in the Backend decides it: drop's own
 // token in production and drop serve (src/backend/token-auth.ts), and the two below in local
@@ -13,7 +14,7 @@ const localSession = () => Math.floor(Date.now() / 1000) + LOCAL_SESSION_SECONDS
 
 // Local development (wrangler dev). There is no login, so it is always the admin
 export const developmentAuth: AuthProvider = {
-  guardApi: async () => null,
+  guardApi: async () => ({ kind: 'session' }),
   apiSessionExpiry: async () => localSession(),
   adminSessionExpiry: async () => localSession(),
 }
@@ -22,17 +23,24 @@ export const developmentAuth: AuthProvider = {
 export const TEST_ADMIN_COOKIE = 'drop_test_admin'
 
 // Tests. To reproduce both visitors and the admin, the public side treats "the test admin cookie
-// exists" as the admin
+// exists" as the admin. On /api/*, a client token is checked as in production, so the scope tests
+// run on both backends; without one, the request is the admin's session
 export const testAuth: AuthProvider = {
-  guardApi: async () => null,
+  async guardApi(c) {
+    const bearer = await bearerPrincipal(c)
+    if (bearer === null) return c.json({ error: 'unauthorized' }, 401)
+    return bearer ?? { kind: 'session' }
+  },
   apiSessionExpiry: async () => localSession(),
   adminSessionExpiry: async (c) => (getCookie(c, TEST_ADMIN_COOKIE) ? localSession() : null),
 }
 
-// The gatekeeper for /api/*
+// The gatekeeper for /api/*. Who passed is on c.var.principal for the scope checks
+// (src/middleware/scope.ts)
 export const requireAdmin = createMiddleware<DropEnv>(async (c, next) => {
-  const denied = await c.var.backend.auth.guardApi(c)
-  if (denied) return denied
+  const result = await c.var.backend.auth.guardApi(c)
+  if (result instanceof Response) return result
+  c.set('principal', result)
   await next()
 })
 

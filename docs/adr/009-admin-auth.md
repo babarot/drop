@@ -4,6 +4,7 @@
 
 Accepted
 Partly replaced by ADR-012
+Partly replaced by ADR-017
 
 ## Context
 

@@ -6,13 +6,14 @@ import { FolderCreate, FolderPatch } from '../../../shared/api'
 import type { DropEnv } from '../../backend/types'
 import { type FolderRow, folders, sites } from '../../db/schema'
 import { isUniqueViolation } from '../../lib/db-errors'
+import { need } from '../../middleware/scope'
 import { readBody, toFolderMeta } from './helpers'
 
 export const folderRoutes = new Hono<DropEnv>()
 
 // The list of folders (entry point of the folder bar). Ascending by position, with each folder's
 // count and the unfiled count
-folderRoutes.get('/folders', async (c) => {
+folderRoutes.get('/folders', need('read'), async (c) => {
   const db = c.var.backend.db.orm
   const rows = await db
     .select()
@@ -29,7 +30,7 @@ folderRoutes.get('/folders', async (c) => {
   })
 })
 
-folderRoutes.post('/folders', async (c) => {
+folderRoutes.post('/folders', need('write'), async (c) => {
   const body = await readBody(c, FolderCreate, { optional: true })
   if ('error' in body) return c.json({ error: body.error }, 400)
   const { name } = body.data
@@ -54,7 +55,7 @@ folderRoutes.post('/folders', async (c) => {
   return c.json(toFolderMeta(row, 0), 201)
 })
 
-folderRoutes.patch('/folders/:id', async (c) => {
+folderRoutes.patch('/folders/:id', need('write'), async (c) => {
   const parsed = await readBody(c, FolderPatch)
   if ('error' in parsed) return c.json({ error: parsed.error }, 400)
   const body = parsed.data
@@ -89,7 +90,7 @@ folderRoutes.patch('/folders/:id', async (c) => {
 })
 
 // Delete a folder. Its sites go back to unfiled (the sites are not deleted). Atomic in one batch
-folderRoutes.delete('/folders/:id', async (c) => {
+folderRoutes.delete('/folders/:id', need('delete'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const results = await c.var.backend.db.atomic([

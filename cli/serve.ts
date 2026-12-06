@@ -67,7 +67,37 @@ function secret(dataDir: string, name: string): string {
   return value
 }
 
-export const cliTokenPath = (dataDir: string) => join(dataDir, 'cli-token')
+// The client token of this drop serve: the CLI on this machine uses it without a browser login
+// (ADR-017). Made once, with read, write and publish, and reused while the file and its row exist
+export const clientTokenPath = (dataDir: string) => join(dataDir, 'client-token')
+const CLIENT_TOKEN_NAME = 'drop serve (this machine)'
+const CLIENT_TOKEN_SCOPES = 'read write publish'
+
+const hashHex = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex')
+
+function ensureClientToken(raw: Database, dataDir: string): void {
+  const path = clientTokenPath(dataDir)
+  if (existsSync(path)) {
+    const token = readFileSync(path, 'utf8').trim()
+    const row = raw.query('SELECT 1 FROM tokens WHERE token_hash = ?').get(hashHex(token))
+    if (row) return
+  }
+  // The file is missing, or its token was revoked in the admin app: make a new one
+  const token = [...crypto.getRandomValues(new Uint8Array(32))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+  raw
+    .query('INSERT INTO tokens (id, name, token_hash, scopes, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(
+      crypto.randomUUID(),
+      CLIENT_TOKEN_NAME,
+      hashHex(token),
+      CLIENT_TOKEN_SCOPES,
+      new Date().toISOString(),
+    )
+  writeFileSync(path, token, { mode: 0o600 })
+  chmodSync(path, 0o600)
+}
 
 export interface LocalServer {
   url: string
@@ -80,11 +110,12 @@ export function startServer(opts: { dataDir: string; port: number }): LocalServe
   const raw = new Database(join(opts.dataDir, 'drop.db'))
   raw.exec('PRAGMA journal_mode = WAL')
   applyMigrations(raw, migrations())
-  // The CLI token is the admin token. A browser signs in with the one-time URL printed to the
-  // terminal, or by entering this token at /login
+  ensureClientToken(raw, opts.dataDir)
+  // A browser signs in with the one-time URL printed to the terminal, or by entering the admin
+  // token (the admin-token file) at /login. Clients use the client token, never this one
   const auth = tokenAuth(
     {
-      adminToken: secret(opts.dataDir, 'cli-token'),
+      adminToken: secret(opts.dataDir, 'admin-token'),
       sessionSecret: secret(opts.dataDir, 'session-secret'),
     },
     { loginCodes: true },

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { DropEnv } from '../src/backend/types'
 import { authFor, type Env } from '../src/backend/workers'
 import { requireAdmin } from '../src/middleware/admin'
+import { testBackend } from './helpers'
 
 // How admin authentication is chosen on Workers (authFor in src/backend/workers.ts): drop's own
 // token, except in development and tests
@@ -15,7 +16,7 @@ const SECRET = 'b'.repeat(40)
 function guarded(env: Partial<Env>) {
   const app = new Hono<DropEnv>()
   app.use('*', async (c, next) => {
-    c.set('backend', { auth: authFor(env as Env) } as DropEnv['Variables']['backend'])
+    c.set('backend', { ...testBackend(), auth: authFor(env as Env) })
     await next()
   })
   app.use('/api/*', requireAdmin)
@@ -25,10 +26,10 @@ function guarded(env: Partial<Env>) {
 }
 
 describe('choosing the admin authentication', () => {
-  it('uses the admin token', async () => {
+  it("uses drop's own token, which takes the admin token only at /login", async () => {
     const ping = guarded({ DROP_ADMIN_TOKEN: TOKEN, DROP_SESSION_SECRET: SECRET })
     expect((await ping()).status).toBe(401)
-    expect((await ping({ Authorization: `Bearer ${TOKEN}` })).status).toBe(200)
+    expect((await ping({ Authorization: `Bearer ${TOKEN}` })).status).toBe(401)
     expect((await ping({ Authorization: 'Bearer wrong' })).status).toBe(401)
   })
 

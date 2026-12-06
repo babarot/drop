@@ -13,13 +13,14 @@ import {
   SourceNameTakenError,
   siteHasHistory,
 } from '../../lib/versions'
+import { hasScope, need } from '../../middleware/scope'
 import { parseHtmlUpload, putEntry, readBody, resolveFolder, toMeta } from './helpers'
 
 export const siteRoutes = new Hono<DropEnv>()
 
 // Create a new Site from a single HTML file. This is the one-file special case of the tree Commit
 // (PUT /sites/:id/tree); the server computes the SHA-256 and puts the object at its content address
-siteRoutes.post('/sites', async (c) => {
+siteRoutes.post('/sites', need('write'), async (c) => {
   const upload = await parseHtmlUpload(c)
   if ('error' in upload) return c.json({ error: upload.error }, upload.status)
 
@@ -51,7 +52,7 @@ siteRoutes.post('/sites', async (c) => {
   }
 })
 
-siteRoutes.get('/sites', async (c) => {
+siteRoutes.get('/sites', need('read'), async (c) => {
   const q = c.req.query('q')?.trim() ?? ''
   const folder = c.req.query('folder') ?? ''
   const sourceName = c.req.query('sourceName')
@@ -95,7 +96,7 @@ siteRoutes.get('/sites', async (c) => {
   })
 })
 
-siteRoutes.get('/sites/:id', async (c) => {
+siteRoutes.get('/sites/:id', need('read'), async (c) => {
   const db = c.var.backend.db.orm
   const [row] = await db
     .select()
@@ -109,7 +110,7 @@ siteRoutes.get('/sites/:id', async (c) => {
 // route so that private sites can be downloaded too.
 // This surface returns HTML on the same origin, so it must never render (attachment + sandbox +
 // nosniff). The client sets the file name (a.download)
-siteRoutes.get('/sites/:id/download', async (c) => {
+siteRoutes.get('/sites/:id/download', need('read'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   const [row] = await db.select().from(sites).where(eq(sites.id, id))
@@ -129,7 +130,7 @@ siteRoutes.get('/sites/:id/download', async (c) => {
 
 // Manual title updates are not accepted (title always comes from the content. If manual renaming
 // is ever needed, design it as a separate field that overrides the derived title)
-siteRoutes.patch('/sites/:id', async (c) => {
+siteRoutes.patch('/sites/:id', need('write'), async (c) => {
   const parsed = await readBody(c, SitePatch)
   if ('error' in parsed) return c.json({ error: parsed.error }, 400)
   const body = parsed.data
@@ -137,6 +138,8 @@ siteRoutes.patch('/sites/:id', async (c) => {
   const db = c.var.backend.db.orm
   const patch: Partial<typeof sites.$inferInsert> = {}
   if (body.published !== undefined) {
+    // Changing who can read the Site needs publish, on top of write
+    if (!hasScope(c, 'publish')) return c.json({ error: 'this token lacks the publish scope' }, 403)
     patch.published = body.published ? 1 : 0
     // Only a change to published advances updatedAt. Moving to a folder is organizing, not a
     // content update, so it does not (a card's date changing would be confusing)
@@ -161,7 +164,7 @@ siteRoutes.patch('/sites/:id', async (c) => {
   return c.json(toMeta(row, await siteHasHistory(c.var.backend, row)))
 })
 
-siteRoutes.delete('/sites/:id', async (c) => {
+siteRoutes.delete('/sites/:id', need('delete'), async (c) => {
   const id = c.req.param('id')
   const db = c.var.backend.db.orm
   // Delete from D1 first (if that fails, R2 is left alone). R2 is best effort

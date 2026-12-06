@@ -7,13 +7,15 @@
 // the admin and adds Access-Control-Allow-Origin: *). Being the admin is decided by credentials
 // alone:
 //
-// - CLI: sends the admin token with Authorization: Bearer
-// - Browser: entering the token at /login (or, with drop serve, opening a one-time URL) sets an
+// - Clients (the CLI, an MCP server): send their own client token with Authorization: Bearer. The
+//   admin token is never accepted as Bearer (ADR-017)
+// - Browser: entering the admin token at /login (or, with drop serve, opening a one-time URL) sets an
 //   HttpOnly, SameSite=Strict cookie. The sandboxed iframe has an opaque origin (treated as another
 //   site), so the cookie is attached neither to its requests nor to top-level navigations of popups
 //   that escaped it (Lax would not do)
 
 import { getCookie, setCookie } from 'hono/cookie'
+import { bearerPrincipal } from '../lib/client-tokens'
 import type { AuthProvider, DropContext } from './types'
 
 export const SESSION_COOKIE = 'drop_session'
@@ -27,7 +29,7 @@ const SESSION_SECONDS = 30 * 24 * 60 * 60
 const LOGIN_CODE_TTL_MS = 10 * 60 * 1000
 
 export interface TokenSecrets {
-  // The value the CLI sends as Bearer and the browser enters on the login page
+  // The value the browser enters on the login page
   adminToken: string
   // The secret that signs the browser cookie (the secret itself never reaches the browser).
   // Changing it logs out every browser
@@ -117,10 +119,6 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
 
   const session = (c: DropContext) =>
     configured ? verifySession(secrets.sessionSecret, getCookie(c, SESSION_COOKIE)) : null
-  const hasBearer = (c: DropContext) => {
-    const header = c.req.header('Authorization')
-    return configured && header !== undefined && sameText(header, `Bearer ${secrets.adminToken}`)
-  }
   const startSession = async (c: DropContext) => {
     const exp = now() + SESSION_SECONDS
     setCookie(c, SESSION_COOKIE, await sessionValue(secrets.sessionSecret, exp), {
@@ -138,7 +136,10 @@ export function tokenAuth(secrets: TokenSecrets, opts: { loginCodes?: boolean } 
   return {
     async guardApi(c) {
       if (!configured) return c.json({ error: 'admin token is not configured' }, 503)
-      if (hasBearer(c) || (await session(c)) !== null) return null
+      // A Bearer header is judged on its own: a bad token is refused even with a session cookie
+      const bearer = await bearerPrincipal(c)
+      if (bearer !== undefined) return bearer ?? c.json({ error: 'unauthorized' }, 401)
+      if ((await session(c)) !== null) return { kind: 'session' }
       return c.json({ error: 'unauthorized' }, 401)
     },
     apiSessionExpiry: async () => now() + VIEW_SECONDS,

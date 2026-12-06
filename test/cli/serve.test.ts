@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { cliTokenPath, type LocalServer, startServer } from '../../cli/serve'
+import { clientTokenPath, type LocalServer, startServer } from '../../cli/serve'
 import { isLocalHost, SESSION_COOKIE } from '../../src/backend/token-auth'
 
 const API = { 'X-Drop-Request': '1' }
@@ -24,7 +24,9 @@ afterEach(() => {
   server = null
 })
 
-const bearer = () => ({ Authorization: `Bearer ${readFileSync(cliTokenPath(dataDir), 'utf8')}` })
+const bearer = () => ({
+  Authorization: `Bearer ${readFileSync(clientTokenPath(dataDir), 'utf8')}`,
+})
 
 async function login(s: LocalServer): Promise<string> {
   const res = await fetch(`${s.url}/login?code=${s.auth.issueLoginCode()}`, { redirect: 'manual' })
@@ -159,7 +161,7 @@ describe('serving', () => {
     const again = start(dataDir)
     const res = await fetch(`${again.url}/api/sites/${id}`, { headers: { ...API, Cookie: cookie } })
     expect(res.status).toBe(200)
-    for (const name of ['cli-token', 'session-secret', 'preview-secret']) {
+    for (const name of ['client-token', 'admin-token', 'session-secret', 'preview-secret']) {
       expect(statSync(join(dataDir, name)).mode & 0o077).toBe(0)
     }
   })
