@@ -14,10 +14,7 @@ export const sanitizeFilename = (name: string) =>
 
 export const archiveName = (sourceName: string) => `${sanitizeFilename(sourceName)}.zip`
 
-// Paths to put in the zip. Both names of a legacy asset pair go in: the original HTML may refer to
-// the canonical name (the one the old dialog presented as "the path that always works"), and with
-// only one of them the reference breaks once extracted. The same content goes in twice, but
-// dropping it again turns it back into a pair pointing at the same Object
+// Paths to put in the zip: every File of the current Version
 export const archivePaths = (files: VersionFileMeta[]): string[] => files.map((f) => f.path)
 
 // Put everything under one folder named after the Site (so it does not scatter when extracted).

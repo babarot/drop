@@ -7,9 +7,6 @@ export interface TreeFile {
   name: string
   size: number
   contentType: string
-  // Canonical name of a legacy asset pair (set only on the Display name row). The canonical row
-  // itself is not listed
-  canonical?: string
 }
 
 export interface TreeDir {
@@ -22,9 +19,6 @@ export interface TreeDir {
 }
 
 export function buildFileTree(files: VersionFileMeta[]): TreeDir {
-  const canonicalOf = new Map(
-    files.filter((f) => f.aliasOf !== undefined).map((f) => [f.aliasOf as string, f.path]),
-  )
   const root: TreeDir = { path: '', name: '', dirs: [], files: [], count: 0 }
   const dirOf = new Map<string, TreeDir>([['', root]])
   const ensureDir = (path: string): TreeDir => {
@@ -39,16 +33,13 @@ export function buildFileTree(files: VersionFileMeta[]): TreeDir {
   }
 
   for (const f of files) {
-    if (f.aliasOf !== undefined) continue
     const cut = f.path.lastIndexOf('/')
     const dir = ensureDir(cut < 0 ? '' : f.path.slice(0, cut))
-    const canonical = canonicalOf.get(f.path)
     dir.files.push({
       path: f.path,
       name: f.path.slice(cut + 1),
       size: f.size,
       contentType: f.contentType,
-      ...(canonical === undefined ? {} : { canonical }),
     })
   }
 

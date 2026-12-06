@@ -1,7 +1,6 @@
 import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { VersionFilesResponse, VersionMeta } from '../src/types'
-import { addLegacyPair } from './helpers'
 
 // A Version's file list and the original bytes of one file (ADR-004)
 
@@ -75,17 +74,6 @@ describe('GET /api/sites/:id/versions/:v/files', () => {
     const v2 = await filesOf(id, 2)
     expect(v2.entry).toBe('index.html')
     expect(v2.files.map((f) => f.path)).toEqual(['css/a.css', 'index.html'])
-  })
-
-  it('marks the canonical name of a legacy asset pair with aliasOf', async () => {
-    const id = await createTree('index.html', { 'index.html': '<h1>alias</h1>' })
-    const display = '図.png'.normalize('NFC')
-    const canonical = await addLegacyPair(id, display, 'img')
-
-    const { files } = await filesOf(id, 1)
-    expect(files.find((f) => f.path === canonical)?.aliasOf).toBe(display)
-    expect(files.find((f) => f.path === display)?.aliasOf).toBeUndefined()
-    expect(files.find((f) => f.path === 'index.html')?.aliasOf).toBeUndefined()
   })
 
   it('answers 404 for a pruned or missing version and site, and 400 for a bad number', async () => {

@@ -39,19 +39,6 @@ describe('buildFileTree', () => {
       count: 6,
     })
   })
-
-  it('shows a legacy asset pair as one row under its display name', () => {
-    const root = buildFileTree([
-      file('index.html'),
-      file('zu-1234abcd.png', { aliasOf: '図.png' }),
-      file('図.png'),
-    ])
-    expect(root.files.map((f) => [f.name, f.canonical])).toEqual([
-      ['index.html', undefined],
-      ['図.png', 'zu-1234abcd.png'],
-    ])
-    expect(root.count).toBe(2)
-  })
 })
 
 describe('ancestorsOf', () => {

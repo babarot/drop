@@ -6,7 +6,6 @@ import { type SiteRow, sites } from '../src/db/schema'
 import { commitVersion, StaleBaseError } from '../src/lib/versions'
 import type { SiteFilesResponse, SiteMeta } from '../src/types'
 import { testBackend } from './helpers'
-import { legacyCanonical } from './legacy-name'
 
 // Changes to the current tree, PATCH /api/sites/:id/tree (ADR-004)
 
@@ -223,78 +222,6 @@ describe('PATCH /api/sites/:id/tree on legacy data', () => {
       headers: CSRF,
     })
     expect(await old.text()).toBe('old')
-  })
-
-  it('applies put and delete to both names of a legacy asset pair', async () => {
-    const id = await createTree('index.html', { 'index.html': 'x' })
-    const display = '図.png'.normalize('NFC')
-    const canonical = await legacyCanonical(display)
-    const key = await addLegacy(id, canonical, 'img', 'image/png')
-    await env.DB.prepare(
-      `INSERT INTO version_files (site_id, version, path, object_key, content_type, size)
-       VALUES (?, 1, ?, ?, 'image/png', 3)`,
-    )
-      .bind(id, display, key)
-      .run()
-
-    // A put to the display name also makes the canonical name point to the new content
-    const put = await patch(id, { base: 1, put: [await stage(id, display, 'img2')] })
-    expect(put.status).toBe(200)
-    const t = await current(id)
-    const pair = t.files.filter((f) => f.path === display || f.path === canonical)
-    expect(pair).toHaveLength(2)
-    for (const f of pair) expect(f.sha256).toBe(await sha256('img2'))
-    expect(t.files.find((f) => f.path === canonical)?.aliasOf).toBe(display)
-
-    // A delete of the canonical name also removes the display name
-    expect((await patch(id, { base: 2, delete: [canonical] })).status).toBe(200)
-    expect(paths(await current(id))).toEqual(['index.html'])
-  })
-})
-
-describe('legacy asset pairs that share an object', () => {
-  // Two pairs with the same content point to the same Object. Pairing by name shape alone would
-  // pick the other pair's canonical name as the partner
-  it('keeps each pair apart when two pairs point at the same object', async () => {
-    const id = await createTree('index.html', { 'index.html': 'x' })
-    const [a, b] = ['あ.png', 'い.png']
-    const [ca, cb] = [await legacyCanonical(a), await legacyCanonical(b)]
-    const key = `assets/${id}/${crypto.randomUUID()}`
-    await env.BUCKET.put(key, 'same')
-    for (const path of [ca, a, cb, b]) {
-      await env.DB.prepare(
-        `INSERT INTO version_files (site_id, version, path, object_key, content_type, size)
-         VALUES (?, 1, ?, ?, 'image/png', 4)`,
-      )
-        .bind(id, path, key)
-        .run()
-    }
-    const listed = await current(id)
-    expect(listed.files.find((f) => f.path === ca)?.aliasOf).toBe(a)
-    expect(listed.files.find((f) => f.path === cb)?.aliasOf).toBe(b)
-
-    expect((await patch(id, { base: 1, delete: [b] })).status).toBe(200)
-    expect(paths(await current(id))).toEqual([ca, 'index.html', a].sort())
-
-    // A replace also affects only the two in that pair
-    const id2 = await createTree('index.html', { 'index.html': 'y' })
-    const key2 = `assets/${id2}/${crypto.randomUUID()}`
-    await env.BUCKET.put(key2, 'same')
-    for (const path of [ca, a, cb, b]) {
-      await env.DB.prepare(
-        `INSERT INTO version_files (site_id, version, path, object_key, content_type, size)
-         VALUES (?, 1, ?, ?, 'image/png', 4)`,
-      )
-        .bind(id2, path, key2)
-        .run()
-    }
-    expect((await patch(id2, { base: 1, put: [await stage(id2, a, 'new')] })).status).toBe(200)
-    const after = await current(id2)
-    const keyOf = (p: string) => after.files.find((f) => f.path === p)?.objectKey
-    expect(keyOf(a)).toBe(keyOf(ca))
-    expect(keyOf(a)).not.toBe(key2)
-    expect(keyOf(b)).toBe(key2)
-    expect(keyOf(cb)).toBe(key2)
   })
 })
 

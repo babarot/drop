@@ -248,18 +248,6 @@ export function FilesDialog({ site, onCopied, onChanged, onClose }: Props) {
               >
                 copy path
               </button>
-              {/* Canonical (ASCII) name of a legacy asset. Old HTML may refer to this name */}
-              {f.canonical !== undefined && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item mono"
-                  title="copy the ASCII name"
-                  onClick={() => copy(f.canonical as string)}
-                >
-                  {f.canonical}
-                </button>
-              )}
               {isPage(f) && !isEntry && (
                 <button
                   type="button"

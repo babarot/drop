@@ -13,7 +13,7 @@ import {
 } from '../db/schema'
 import { isUniqueViolation } from '../lib/db-errors'
 import { decodeFilePath, ENTRY_PATH, encodePath } from '../lib/delivery'
-import { aliasDisplayOf, findAliasPairs, findFile, listFiles } from '../lib/files'
+import { findFile, listFiles } from '../lib/files'
 import {
   ChecksumMismatchError,
   listObjects,
@@ -107,21 +107,15 @@ async function putEntry(
   }
 }
 
-// Turn a version's rows into the API shape. For an old asset pair, the canonical-name row gets
-// aliasOf (the display-name Path)
-async function toFileMetas(rows: NewFile[]): Promise<VersionFileMeta[]> {
-  const pairs = await findAliasPairs(rows)
-  return rows.map((f) => {
-    const aliasOf = aliasDisplayOf(f, pairs)
-    return {
-      path: f.path,
-      objectKey: f.objectKey,
-      sha256: f.sha256 ?? null,
-      size: f.size,
-      contentType: f.contentType,
-      ...(aliasOf === null ? {} : { aliasOf }),
-    }
-  })
+// Turn a version's rows into the API shape
+function toFileMetas(rows: NewFile[]): VersionFileMeta[] {
+  return rows.map((f) => ({
+    path: f.path,
+    objectKey: f.objectKey,
+    sha256: f.sha256 ?? null,
+    size: f.size,
+    contentType: f.contentType,
+  }))
 }
 
 // title is always derived from the current content (<title> tag ?? sourceName).
@@ -488,8 +482,7 @@ const parseVersion = (raw: string): number | null =>
   /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : null
 
 // A version's file list and Entry (for the per-file diff in history and the entry point of the 4c
-// file tree). An old asset pair is shown with aliasOf (the display-name Path) on the
-// canonical-name row
+// file tree)
 api.get('/sites/:id/versions/:version/files', async (c) => {
   const id = c.req.param('id')
   const vn = parseVersion(c.req.param('version'))
@@ -503,7 +496,7 @@ api.get('/sites/:id/versions/:version/files', async (c) => {
 
   return c.json({
     entry: v.entryPath,
-    files: await toFileMetas(await listFiles(c.var.backend, id, vn)),
+    files: toFileMetas(await listFiles(c.var.backend, id, vn)),
   })
 })
 
@@ -522,7 +515,7 @@ api.get('/sites/:id/files', async (c) => {
   return c.json({
     version: v.version,
     entry: v.entryPath,
-    files: await toFileMetas(await listFiles(c.var.backend, id, v.version)),
+    files: toFileMetas(await listFiles(c.var.backend, id, v.version)),
   })
 })
 
@@ -548,7 +541,7 @@ api.patch('/sites/:id/tree', async (c) => {
   }
 
   const baseFiles = (await listFiles(c.var.backend, id, base.version)).map(toNewFile)
-  const applied = applyPatch(id, baseFiles, await findAliasPairs(baseFiles), base.entryPath, patch)
+  const applied = applyPatch(id, baseFiles, base.entryPath, patch)
   if ('error' in applied) return c.json({ error: applied.error }, 400)
 
   // The objects being added must exist and match their declared size (as in PUT /tree)

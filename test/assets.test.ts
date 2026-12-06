@@ -1,8 +1,7 @@
 import { env, SELF } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { SiteMeta } from '../src/types'
-import { addFile, addLegacyPair, CSRF, patchTree, previewToken, publish, upload } from './helpers'
-import { legacyCanonical } from './legacy-name'
+import { addFile, CSRF, patchTree, previewToken, publish, upload } from './helpers'
 
 // Delivery of Assets (Files other than HTML). Files are added with PATCH /tree (test/helpers.ts)
 
@@ -283,27 +282,20 @@ describe('relative refs on the file tree', () => {
   })
 })
 
-// Legacy asset pairs (ASCII canonical name + display name) remain only for existing rows. Rows go
-// straight into D1
-describe('legacy asset pairs', () => {
+describe('non-ASCII file names', () => {
   const JP = '2026年 旅行のしおり.pdf'.normalize('NFC')
-  // The canonical name derived from JP (the name the old dialog gave at upload)
-  let NOTICE = ''
-  beforeAll(async () => {
-    NOTICE = await legacyCanonical(JP)
-  })
 
-  it('serves a pair by display name (NFC and NFD requests) and by canonical name', async () => {
-    const site = await upload('<h1>serve alias</h1>', 'serve-alias.html')
+  it('serves a file by its name in NFC and NFD requests', async () => {
+    const site = await upload('<h1>serve jp</h1>', 'serve-jp.html')
     await publish(site.id)
-    await addLegacyPair(site.id, JP, '%PDF-1.4 alias')
+    await addFile(site.id, JP, '%PDF-1.4 jp')
 
-    for (const variant of [JP, JP.normalize('NFD'), NOTICE]) {
+    for (const variant of [JP, JP.normalize('NFD')]) {
       const res = await SELF.fetch(
         `https://drop.test/p/${site.id}/f/${encodeURIComponent(variant)}`,
       )
       expect(res.status, variant).toBe(200)
-      expect(await res.text()).toBe('%PDF-1.4 alias')
+      expect(await res.text()).toBe('%PDF-1.4 jp')
     }
     const miss = await SELF.fetch(
       `https://drop.test/p/${site.id}/f/${encodeURIComponent('別の名前.pdf')}`,
@@ -311,34 +303,31 @@ describe('legacy asset pairs', () => {
     expect(miss.status).toBe(404)
   })
 
-  it('adds RFC 5987 filename* only for a pair', async () => {
+  it('names a non-ASCII file with RFC 5987 filename* and an ASCII one with filename', async () => {
     const site = await upload('<h1>disposition</h1>', 'disposition.html')
     await publish(site.id)
-    await addLegacyPair(site.id, JP, '%PDF-1.4')
+    await addFile(site.id, JP, '%PDF-1.4')
     await addFile(site.id, 'plain.pdf', '%PDF-1.4')
 
-    const alias = await SELF.fetch(`https://drop.test/p/${site.id}/f/${NOTICE}`)
-    expect(alias.headers.get('Content-Disposition')).toBe(
-      `inline; filename="${NOTICE}"; filename*=UTF-8''${encodeURIComponent(JP)}`,
+    const jp = await SELF.fetch(`https://drop.test/p/${site.id}/f/${encodeURIComponent(JP)}`)
+    expect(jp.headers.get('Content-Disposition')).toBe(
+      `inline; filename*=UTF-8''${encodeURIComponent(JP)}`,
     )
-    // A non-pair file stays in the old form (even with the same content, it is not a pair unless
-    // its name is derived from the display name)
     const plain = await SELF.fetch(`https://drop.test/p/${site.id}/f/plain.pdf`)
     expect(plain.headers.get('Content-Disposition')).toBe('inline; filename="plain.pdf"')
   })
 
-  it('resolves display-name refs (raw and percent-encoded) and marks PDF links reached by them', async () => {
+  it('resolves refs by name (raw and percent-encoded) and marks PDF links reached by them', async () => {
     const html =
       '<html><body>' +
       `<a href="${JP}">notice</a>` +
       `<img src="${encodeURIComponent('図.png')}">` +
       '</body></html>'
-    const site = await upload(html, 'alias-refs.html')
-    await addLegacyPair(site.id, JP, '%PDF-1.4')
-    await addLegacyPair(site.id, '図.png', 'img')
+    const site = await upload(html, 'jp-refs.html')
+    await addFile(site.id, JP, '%PDF-1.4')
+    await addFile(site.id, '図.png', 'img')
 
-    // Relative references by display name (both raw Japanese and percent-encoded) load even when
-    // private
+    // Relative references by name (both raw Japanese and percent-encoded) load even when private
     const token = await previewToken(site.id)
     const page = `https://drop.test/p/${site.id}/t/${token}/index.html`
     for (const ref of [JP, encodeURIComponent('図.png')]) {
@@ -346,7 +335,7 @@ describe('legacy asset pairs', () => {
       expect(res.status, ref).toBe(200)
     }
 
-    // Adding target to PDF links also works for display name references
+    // Adding target to PDF links also works for references by a non-ASCII name
     expect(await (await SELF.fetch(page)).text()).toContain(`<a href="${JP}" target="_blank">`)
   })
 })

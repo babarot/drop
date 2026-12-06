@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import type { SiteMeta } from '../src/types'
-import { addFile, addLegacyPair, patchTree } from './helpers'
+import { addFile, patchTree } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }
 
@@ -115,20 +115,16 @@ describe('version_files', () => {
     expect(paths(rows, 4)).toEqual(['index.html', '図.png'])
   })
 
-  // With content addressing, different assets with the same content point to the same Object. Do
-  // not confuse them with a legacy asset's canonical name / display name pair, and deleting one
-  // does not delete the other
+  // With content addressing, different assets with the same content point to the same Object.
+  // Deleting one does not delete the other
   it('deletes one of two assets with identical bytes without touching the other', async () => {
     const site = await upload('<h1>twins</h1>', 'twins.html')
     expect((await patchTree(site.id, { put: { 'a.pdf': 'same', 'b.pdf': 'same' } })).status).toBe(
       200,
     )
-    const DOC = await addLegacyPair(site.id, '資料.pdf', 'same')
     expect((await patchTree(site.id, { delete: ['a.pdf'] })).status).toBe(200)
     const rows = await fileRows(site.id)
-    expect(paths(rows, Math.max(...rows.map((r) => r.version)))).toEqual(
-      ['b.pdf', DOC, 'index.html', '資料.pdf'].sort(),
-    )
+    expect(paths(rows, Math.max(...rows.map((r) => r.version)))).toEqual(['b.pdf', 'index.html'])
   })
 
   it('restores by pointing at the old tree, without copying objects in R2', async () => {

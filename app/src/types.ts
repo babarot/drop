@@ -59,7 +59,7 @@ export interface VersionMeta {
   current: boolean
   // That Version's Entry. Used for the history preview URL
   entryPath: string
-  // Number of File rows in that Version (a legacy asset pair counts as 2)
+  // Number of File rows in that Version
   fileCount: number
 }
 
@@ -76,9 +76,6 @@ export interface VersionFileMeta {
   sha256: string | null
   size: number
   contentType: string
-  // The paired Display name Path, set only on the canonical (ASCII) row of a legacy asset.
-  // When listing and when zipping, skip this row and use only the Display name row
-  aliasOf?: string
 }
 
 export interface VersionFilesResponse {

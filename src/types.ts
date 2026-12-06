@@ -54,9 +54,6 @@ export interface VersionFileMeta {
   sha256: string | null
   size: number
   contentType: string
-  // The pair's display-name Path, present only on the row of an old asset's canonical (ASCII) name.
-  // When listing or adding to a zip, skip this row and use only the display-name row
-  aliasOf?: string
 }
 
 export interface VersionFilesResponse {

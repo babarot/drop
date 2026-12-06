@@ -14,16 +14,12 @@ const file = (path: string, extra: Partial<VersionFileMeta> = {}): VersionFileMe
 })
 
 describe('archivePaths', () => {
-  // The original HTML may refer to canonical names, so legacy asset pairs include both names
-  it('keeps both names of a legacy asset pair, so refs to either name still resolve', () => {
-    expect(
-      archivePaths([
-        file('index.html'),
-        file('css/a.css'),
-        file('zu-1234abcd.png', { aliasOf: '図.png' }),
-        file('図.png'),
-      ]),
-    ).toEqual(['index.html', 'css/a.css', 'zu-1234abcd.png', '図.png'])
+  it('puts every File of the Version in the zip', () => {
+    expect(archivePaths([file('index.html'), file('css/a.css'), file('図.png')])).toEqual([
+      'index.html',
+      'css/a.css',
+      '図.png',
+    ])
   })
 })
 

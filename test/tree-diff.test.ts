@@ -66,19 +66,6 @@ describe('compareTrees', () => {
       to: 'start.html',
     })
   })
-
-  it('skips the canonical row of a legacy asset pair, keeping the display name', () => {
-    const current = tree('index.html', [
-      file('index.html', 'k1'),
-      file('zu-1234abcd.png', 'k2', { aliasOf: '図.png' }),
-      file('図.png', 'k2'),
-    ])
-    const selected = tree('index.html', [file('index.html', 'k1')])
-    expect(compareTrees(current, selected).changes.map((c) => [c.path, c.status])).toEqual([
-      ['index.html', 'same'],
-      ['図.png', 'removed'],
-    ])
-  })
 })
 
 describe('canLineDiff', () => {

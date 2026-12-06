@@ -4,14 +4,7 @@ import { faviconHrefFor } from '../../shared/favicon'
 import { type Backend, type DropContext, type DropEnv, readBlob } from '../backend/types'
 import { type SiteRow, sites, type VersionFileRow } from '../db/schema'
 import { decodeFilePath, encodePath, fileHeaders, isPagePath } from '../lib/delivery'
-import {
-  ASCII_NAME,
-  aliasGroup,
-  filesOfObject,
-  findAliasPairs,
-  findFile,
-  listFiles,
-} from '../lib/files'
+import { ASCII_NAME, findFile, listFiles } from '../lib/files'
 import { applyDropDefaults, type ForcedTheme, targetPdfLinks } from '../lib/rewrite'
 import { siteHasHistory } from '../lib/versions'
 import { createViewTokenUntil, verifyViewToken } from '../lib/view-token'
@@ -326,20 +319,16 @@ async function serveObject(
   const headers = fileHeaders(file.contentType, published)
   for (const [k, v] of Object.entries(headers)) c.header(k, v)
   // fileHeaders already makes types outside the allow list an attachment. Everything else is
-  // shown inline, named after the last segment of the Path. Old assets have two Paths, the
-  // canonical (ASCII) name and the display name (aliasGroup), so filename= gets the canonical name
-  // and filename* (RFC 5987) the display name (browsers that support it prefer filename*, so a
-  // download keeps its original non-ASCII name)
+  // shown inline, named after the last segment of the Path: as filename= when it is plain ASCII,
+  // otherwise as filename* (RFC 5987) so a download keeps its original non-ASCII name
   if (headers['Content-Disposition'] === undefined) {
-    const same = await filesOfObject(c.var.backend, file)
-    const names = aliasGroup(same, file, await findAliasPairs(same)).map(
-      (f) => f.path.split('/').pop() ?? f.path,
+    const name = file.path.split('/').pop() ?? file.path
+    c.header(
+      'Content-Disposition',
+      ASCII_NAME.test(name)
+        ? `inline; filename="${name}"`
+        : `inline; filename*=UTF-8''${encodeRFC5987(name)}`,
     )
-    const ascii = names.find((n) => ASCII_NAME.test(n))
-    const display = names.find((n) => n !== ascii)
-    let disposition = ascii === undefined ? 'inline' : `inline; filename="${ascii}"`
-    if (display !== undefined) disposition += `; filename*=UTF-8''${encodeRFC5987(display)}`
-    c.header('Content-Disposition', disposition)
   }
 
   if (c.req.method === 'HEAD') {

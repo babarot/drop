@@ -23,10 +23,7 @@ export interface TreeComparison {
 const sameContent = (a: VersionFileMeta, b: VersionFileMeta): boolean =>
   a.objectKey === b.objectKey || (a.sha256 !== null && a.sha256 === b.sha256)
 
-// Skip the canonical rows of legacy assets (same Object as the paired Display name row; they change
-// together)
-const byPath = (tree: VersionFilesResponse) =>
-  new Map(tree.files.filter((f) => f.aliasOf === undefined).map((f) => [f.path, f]))
+const byPath = (tree: VersionFilesResponse) => new Map(tree.files.map((f) => [f.path, f]))
 
 export function compareTrees(
   current: VersionFilesResponse,

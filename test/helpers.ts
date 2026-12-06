@@ -1,15 +1,11 @@
 // Shared steps for preparing Sites and files in tests. Adding and deleting files goes through PATCH
-// /api/sites/:id/tree, as in the admin UI (the legacy asset API was removed in phase 5). Legacy
-// asset pairs (canonical name and display name) can no longer be made via the API, so rows go
-// straight into D1
+// /api/sites/:id/tree, as in the admin UI
 
 import { env, SELF } from 'cloudflare:test'
 import { expect } from 'vitest'
-import { contentTypeOf } from '../shared/files'
 import type { Backend } from '../src/backend/types'
 import { type Env, workersBackend } from '../src/backend/workers'
 import type { SiteFilesResponse, SiteMeta } from '../src/types'
-import { legacyCanonical } from './legacy-name'
 
 export const CSRF = { 'X-Drop-Request': '1' }
 export const JSON_HEADERS = { ...CSRF, 'Content-Type': 'application/json' }
@@ -77,25 +73,6 @@ export async function patchTree(
 export async function addFile(id: string, path: string, body: string | Uint8Array): Promise<void> {
   const res = await patchTree(id, { put: { [path]: body } })
   expect(res.status).toBe(200)
-}
-
-// Insert a legacy asset pair directly as rows of the current Version (the Object goes under the
-// legacy key assets/, and two rows, canonical name and display name, point to it). Returns the
-// canonical name
-export async function addLegacyPair(id: string, display: string, body: string): Promise<string> {
-  const name = display.normalize('NFC')
-  const canonical = await legacyCanonical(name)
-  const key = `assets/${id}/${crypto.randomUUID()}`
-  await env.BUCKET.put(key, body)
-  for (const path of [canonical, name]) {
-    await env.DB.prepare(
-      `INSERT INTO version_files (site_id, version, path, object_key, content_type, size)
-       SELECT site_id, max(version), ?, ?, ?, ? FROM versions WHERE site_id = ?`,
-    )
-      .bind(path, key, contentTypeOf(path), new TextEncoder().encode(body).length, id)
-      .run()
-  }
-  return canonical
 }
 
 // Get a private site's preview token via preview-url

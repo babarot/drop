@@ -13,7 +13,6 @@ import {
   MAX_TOTAL_SIZE,
   normalizePath,
 } from '../../shared/files'
-import { type AliasPairs, aliasGroup } from './files'
 import { objectKeyOf, SHA256_RE } from './tree'
 import { type NewFile, totalSize } from './versions'
 
@@ -85,45 +84,33 @@ export function parsePatch(raw: unknown): TreePatch | { error: string } {
   return { base: body.base, put, delete: del, entry }
 }
 
-// The new version's tree: the base version's tree with the changes applied.
-// For an old asset pair (aliasGroup), a put / delete on one applies to both: replacing only one
-// would leave HTML that references the canonical name (which the old dialog presented as "the path
-// that always works") showing the old content, and deleting only one would break the pair
+// The new version's tree: the base version's tree with the changes applied
 export function applyPatch(
   siteId: string,
   baseFiles: NewFile[],
-  pairs: AliasPairs,
   baseEntry: string,
   patch: TreePatch,
 ): { entry: string; files: NewFile[] } | { error: string } {
   const byPath = new Map(baseFiles.map((f) => [f.path, f]))
   const touched = new Set<string>()
-  const groupOf = (path: string): string[] => {
-    const f = byPath.get(path)
-    return f ? aliasGroup(baseFiles, f, pairs).map((g) => g.path) : [path]
-  }
 
   const next = new Map(byPath)
   for (const path of patch.delete) {
     if (!byPath.has(path)) return { error: `not in the tree: ${path}` }
-    for (const p of groupOf(path)) {
-      if (touched.has(p)) return { error: `path is changed twice: ${p}` }
-      touched.add(p)
-      next.delete(p)
-    }
+    if (touched.has(path)) return { error: `path is changed twice: ${path}` }
+    touched.add(path)
+    next.delete(path)
   }
   for (const f of patch.put) {
-    for (const p of groupOf(f.path)) {
-      if (touched.has(p)) return { error: `path is changed twice: ${p}` }
-      touched.add(p)
-      next.set(p, {
-        path: p,
-        objectKey: objectKeyOf(siteId, f.sha256),
-        contentType: contentTypeOf(p),
-        size: f.size,
-        sha256: f.sha256,
-      })
-    }
+    if (touched.has(f.path)) return { error: `path is changed twice: ${f.path}` }
+    touched.add(f.path)
+    next.set(f.path, {
+      path: f.path,
+      objectKey: objectKeyOf(siteId, f.sha256),
+      contentType: contentTypeOf(f.path),
+      size: f.size,
+      sha256: f.sha256,
+    })
   }
 
   const entry = patch.entry ?? baseEntry
