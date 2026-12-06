@@ -882,18 +882,6 @@ describe('root', () => {
     expect(res.status).toBe(302)
     expect(res.headers.get('Location')).toBe('/sites')
   })
-
-  it('redirects the old /pages paths to /sites, keeping the rest of the URL', async () => {
-    for (const [from, to] of [
-      ['/pages', '/sites'],
-      ['/pages?history=abc', '/sites?history=abc'],
-      ['/pages/', '/sites/'],
-    ]) {
-      const res = await SELF.fetch(`https://drop.test${from}`, { redirect: 'manual' })
-      expect(res.status).toBe(302)
-      expect(res.headers.get('Location')).toBe(to)
-    }
-  })
 })
 
 describe('admin shell', () => {

@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { faviconHrefFor } from '../../shared/favicon'
 import { type Backend, type DropContext, type DropEnv, readBlob } from '../backend/types'
 import { type SiteRow, sites, type VersionFileRow } from '../db/schema'
-import { decodeFilePath, ENTRY_PATH, encodePath, fileHeaders, isPagePath } from '../lib/delivery'
+import { decodeFilePath, encodePath, fileHeaders, isPagePath } from '../lib/delivery'
 import {
   ASCII_NAME,
   aliasGroup,
@@ -137,9 +137,7 @@ view.get('/:id', async (c) => {
   )
 })
 
-// File tree delivery. Register these before the old routes (/:id/raw, /:id/:filename)
-// (Hono matches in registration order, and /:id/f also matches /:id/:filename).
-// Old asset names always have an extension, so they never collide with f / t
+// File tree delivery
 view.on(['GET', 'HEAD'], '/:id/t/:token/*', async (c) => {
   const segments = new URL(c.req.url).pathname.split('/')
   // /p/:id/t/:token (no trailing slash) is a directory, so redirect it to the form with /
@@ -205,27 +203,6 @@ view.get('/:id/source', async (c) => {
   c.header('Content-Type', 'text/plain; charset=utf-8')
   c.header('Cache-Control', row.published === 1 ? 'no-cache' : 'no-store')
   return c.body(obj.body)
-})
-
-// Old routes. Redirect to the file tree for links already handed out and tabs left open.
-// The redirect happens without looking up the site, so the response is the same whether the
-// site exists or not (the destination decides authorization and 404). ?token= moves into the
-// path and ?theme= stays in the query.
-// Since the site is not looked up, this sends to the default index.html rather than the Entry
-// (every site that uses the old routes is a single HTML file whose Entry is still index.html)
-view.on(['GET', 'HEAD'], '/:id/raw', (c) => {
-  const theme = c.req.query('theme')
-  const query = theme === undefined ? '' : `?theme=${encodeURIComponent(theme)}`
-  return redirectNoStore(
-    c,
-    `${filesBase(c.req.param('id'), c.req.query('token'))}${ENTRY_PATH}${query}`,
-  )
-})
-
-view.on(['GET', 'HEAD'], '/:id/:filename', (c) => {
-  // The file name goes to the destination still percent-encoded (the destination decodes it once)
-  const name = new URL(c.req.url).pathname.split('/')[3] ?? ''
-  return redirectNoStore(c, `${filesBase(c.req.param('id'), c.req.query('token'))}${name}`)
 })
 
 // The destination may carry a token, so keep it out of referrers and caches

@@ -8,8 +8,7 @@ To add or change a term, edit this file first, then bring it into the code.
 
 ## Current terms
 
-Concepts that exist in the current code. Names in the code, the API and D1 match these terms (for the history, see
-"Renaming status" below).
+Concepts that exist in the current code. Names in the code, the API and D1 match these terms.
 
 ### What is stored
 
@@ -47,7 +46,7 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 | Term | Japanese | What it refers to | Name in code |
 |---|---|---|---|
 | Shell | シェル | The SSR frame that `/p/:id` returns (a thin bar + an iframe). Visitors are never sent React | `renderShell` (`src/views/shell.tsx`) |
-| Raw | ロー | The HTML body loaded into the iframe, with a CSP sandbox | `/p/:id/f/<Entry>` (published), `/p/:id/t/:token/<Entry>` (private). The old `/p/:id/raw` redirects |
+| Raw | ロー | The HTML body loaded into the iframe, with a CSP sandbox | `/p/:id/f/<Entry>` (published), `/p/:id/t/:token/<Entry>` (private) |
 | Source | ソース | The view that shows the HTML body as `text/plain` (like a Gist's raw) | `/p/:id/source` |
 
 ### Operations
@@ -86,26 +85,3 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 | artifact | site | — | Easily confused with Claude's Artifacts and CI artifacts |
 | page (meaning the unit of upload) | site | ページ → サイト | A Page is one HTML file within a Site |
 | drop (as a type or variable name) | site, upload, etc. | — | Collides with the app's name |
-
-## Renaming status
-
-Done (as renames that do not change behavior):
-
-- Types, functions, variables and file names: `PageRow` → `SiteRow`, `PageMeta` → `SiteMeta`, `renderPage` → `renderShell`,
-  `shared/page-menu.ts` → `shared/site-menu.ts`, and others
-- A Site's `filename` → `sourceName` (the API's matching query is also `?sourceName=`)
-- API: `/api/pages` → `/api/sites` (the only client is the admin SPA, deployed at the same time)
-- UI label: `copy temp link` → `copy share link`
-- In comments and ADRs, ページ (meaning a Site) → サイト, 版 → バージョン
-- UI text: aligned to サイト, バージョン, `No sites yet` and so on
-- D1 (migration 0008): tables `pages` → `sites`, `page_assets` → `site_assets`,
-  columns `page_id` → `site_id`, `pages.filename` → `sites.source_name`, and the index names followed.
-  `site_assets` and `sites.object_key` / `versions.object_key` were removed in migration 0012 as part of the
-  ADR-004 cleanup
-- Admin app paths: `/pages` → `/sites`. The old paths redirect to `/sites`, keeping the path and query
-- The old-format R2 key `pages/{id}.html`: production had 0 matching rows, so the code and tests handling it were removed
-
-Not changed:
-
-- The public URL `/p/:id` (so as not to break links already handed out)
-- Existing R2 keys (`versions/`, `assets/`). Only newly written ones use the ADR-004 key (`sites/{siteId}/objects/{sha256}`)

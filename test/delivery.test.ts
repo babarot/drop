@@ -225,40 +225,13 @@ describe('page revalidation', () => {
   })
 })
 
-describe('legacy routes', () => {
-  it('moves /raw to the entry, putting ?token= in the path and keeping ?theme=', async () => {
-    const site = await upload('<h1>legacy</h1>', 'legacy.html')
-    const token = await previewToken(site.id)
-
-    const plain = await get(`/p/${site.id}/raw`)
-    expect(plain.status).toBe(302)
-    expect(plain.headers.get('Location')).toBe(`/p/${site.id}/f/index.html`)
-
-    const withToken = await get(`/p/${site.id}/raw?token=${token}&theme=dark`)
-    expect(withToken.headers.get('Location')).toBe(`/p/${site.id}/t/${token}/index.html?theme=dark`)
-    // The response carries a token, so keep it out of the referrer and caches
-    expect(withToken.headers.get('Referrer-Policy')).toBe('no-referrer')
-    expect(withToken.headers.get('Cache-Control')).toBe('no-store')
-
-    const followed = await SELF.fetch(`https://drop.test/p/${site.id}/raw?token=${token}`)
-    expect(followed.status).toBe(200)
-    expect(await followed.text()).toContain('<h1>legacy</h1>')
-  })
-
-  it('moves /:filename to the file tree, keeping the percent-encoding', async () => {
-    const site = await upload('<h1>legacy asset</h1>', 'legacy-asset.html')
-    const token = await previewToken(site.id)
-    const jp = encodeURIComponent('資料.pdf')
-
-    const res = await get(`/p/${site.id}/${jp}?token=${token}`)
-    expect(res.status).toBe(302)
-    expect(res.headers.get('Location')).toBe(`/p/${site.id}/t/${token}/${jp}`)
-  })
-
-  it('answers missing sites with the same redirect, leaving the 404 to the target', async () => {
-    const res = await get(`/p/${MISSING_ID}/raw`)
-    expect(res.status).toBe(302)
-    expect(res.headers.get('Location')).toBe(`/p/${MISSING_ID}/f/index.html`)
-    expect((await SELF.fetch(`https://drop.test/p/${MISSING_ID}/raw`)).status).toBe(404)
+describe('paths outside the file tree', () => {
+  it('answers an existing and a missing Site with the same 404', async () => {
+    const site = await upload('<h1>published?</h1>', 'other-path.html')
+    for (const id of [site.id, MISSING_ID]) {
+      for (const path of ['raw', 'index.html', encodeURIComponent('資料.pdf')]) {
+        expect((await get(`/p/${id}/${path}`)).status, `${id}/${path}`).toBe(404)
+      }
+    }
   })
 })

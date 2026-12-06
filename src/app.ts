@@ -43,13 +43,6 @@ app.get('/llms.txt', (c) => {
 // The root goes to the admin UI, which sends a signed-out browser to /login
 app.get('/', (c) => c.redirect('/sites'))
 
-// Old paths. For bookmarks and tabs left open, redirect to /sites keeping the path and query
-app.get('/pages', (c) => c.redirect(`/sites${new URL(c.req.url).search}`))
-app.get('/pages/*', (c) => {
-  const url = new URL(c.req.url)
-  return c.redirect(`/sites${url.pathname.slice('/pages'.length)}${url.search}`)
-})
-
 // Admin SPA: assets are served asset-first (they hold no data; the data is behind /api), and only
 // SPA routes fall back to index.html through the Worker.
 // COOP blocks renavigation through the window handle from a popup that escaped the sandbox
