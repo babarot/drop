@@ -7,7 +7,7 @@ compatibility_date = "2026-08-01"
 [assets]
 directory = "app/dist"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/p/*", "/sites", "/sites/*", "/pages", "/pages/*", "/", "/llms.txt", "/login", "/logout", "!/sites/assets/*"]
+run_worker_first = ["/api/*", "/p/*", "/sites", "/sites/*", "/", "/llms.txt", "/login", "/logout", "!/sites/assets/*"]
 
 # Import .md files as strings so the worker can serve docs/theming.md as /llms.txt
 [[rules]]

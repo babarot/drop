@@ -178,8 +178,8 @@ export async function commitVersion(
               and version = ${next.source.version} and path = ${next.source.entryPath})`
             : next.entryPath,
         })
-        // To return the committed number regardless of concurrent writes (the CLI uses it as the
-        // synced version)
+        // To return the committed number regardless of concurrent writes (clients use it as the
+        // base of their next change)
         .returning({ version: versions.version }),
       insertFiles(db, id, next.files, newVersion),
       ...(stale.length > 0

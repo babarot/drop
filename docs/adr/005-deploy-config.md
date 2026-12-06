@@ -20,8 +20,7 @@ tag), so the question is where they live, not how to hide them.
 
 ### wrangler.toml stays neutral
 
-The committed wrangler.toml works for anyone without edits: no `routes`, a placeholder D1 id, and
-`AUTH = "token"`. Local development (`wrangler dev`), the tests (vitest-pool-workers) and type
+The committed wrangler.toml works for anyone without edits: no `routes` and a placeholder D1 id. Local development (`wrangler dev`), the tests (vitest-pool-workers) and type
 generation keep reading it.
 
 ### A deployment builds its config from variables

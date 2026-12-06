@@ -20,7 +20,9 @@ leave two implementations of who the admin is, each to be reasoned about at the 
 
 - Admin authentication on Workers is drop's own token (`src/backend/token-auth.ts`), as it already
   is in `drop serve`. There is no `AUTH` setting and no Cloudflare Access integration. This replaces
-  the section "The instance says which authentication it uses" of ADR-009; the rest of ADR-009
+  the section "The instance says which authentication it uses" of ADR-009, and in its Consequences
+  the sentence "the maintainer's instance keeps Access" and the item on how `drop login` tells a
+  service token from the admin token; the rest of ADR-009
   (the admin is decided by credentials, never by where a request comes from; the strict session
   cookie; the minimum token length; `drop serve` binding to 127.0.0.1) stays in force.
 - Missing or too short secrets still fail closed: nobody is the admin and `/api/*` answers 503.

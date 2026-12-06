@@ -90,8 +90,9 @@ another directory.
   `/p/:id` (and `/llms.txt`) is public: anyone who knows the URL can open a
   published site, and a private site answers the same 404 as a missing one
   unless the request carries a valid view token.
-  `/sites` (the admin app) and `/api/*` belong to the admin, and the Worker
-  verifies the admin's token on every request to them.
+  `/sites` (the admin app) and `/api/*` belong to the admin: the Worker
+  answers `/api/*` only for the admin's token or its session, and the admin
+  app works only through `/api/*`.
 - A visitor's world is flat. To a visitor, `/p/:id` is a self-contained page
   with no parent and no siblings: the public side shows no link to the list, no
   navigation to other sites, nothing that hints at a collection (such as "1 of

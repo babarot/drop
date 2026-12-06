@@ -32,7 +32,7 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 | Term | Japanese | What it refers to | Name in code |
 |---|---|---|---|
 | Admin | 管理者 | The only person who can upload and manage (me). Comes in with the admin token (ADR-012) | `isAdmin`, `isAdminViewer` |
-| Admin token | 管理者のトークン | The admin's credential (at least 32 characters). The CLI sends it as a Bearer token; in a browser, entering it at /login turns it into a signed cookie with an expiry | `tokenAuth` (`src/backend/token-auth.ts`), `DROP_ADMIN_TOKEN` |
+| Admin token | 管理者のトークン | The admin's credential (at least 32 characters). A client such as the CLI sends it as a Bearer token; in a browser, entering it at /login turns it into a signed cookie with an expiry | `tokenAuth` (`src/backend/token-auth.ts`), `DROP_ADMIN_TOKEN` |
 | Visitor | 訪問者 | Any viewer other than the Admin | (no type) |
 | Published / Private | 公開 / 非公開 | The visibility of a Site. A private Site returns the same 404 as a nonexistent Site | `published` |
 | View token | ビュートークン | A short-lived HMAC credential that lets someone read a private Site. It has two scopes: view (Preview and Share link; signs `{siteId}.{exp}`) and history (History preview; signs `history:{siteId}.{exp}`). A token of the other scope is invalid (docs/adr/002-view-token.md) | `createViewToken`, `verifyViewToken`, `TokenScope`, `?token=` |

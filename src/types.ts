@@ -11,8 +11,8 @@ export interface SiteMeta {
   // The folder it belongs to (null = unfiled)
   folderId: string | null
   // The number of the current Version. Included only in the list (GET /api/sites) and in responses
-  // that commit a tree (PUT and PATCH /tree and so on). The CLI uses it to spot Sites that moved
-  // ahead on drop's side, and takes the committed number as the synced version
+  // that commit a tree (PUT and PATCH /tree and so on). A client passes it as base with its next
+  // change, so that a change made on top of an older Version is refused
   version?: number
 }
 
