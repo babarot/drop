@@ -95,7 +95,7 @@ async function auth(sub: string | undefined, flags: Flags): Promise<unknown> {
         url,
         name: flags.name ?? defaultClientName(),
         scopes: parseScopes(flags.scopes),
-        open: openInBrowser,
+        open: (page) => openInBrowser(page, (line) => console.error(line)),
         say: (line) => console.error(line),
       })
       creds.hosts[url] = { token: got.token, id: got.id, name: got.name, scopes: got.scopes }

@@ -95,10 +95,18 @@ export async function browserLogin(opts: LoginOptions): Promise<TokenExchangeRes
   }
 }
 
-// Open a URL in the user's browser. Failing to is not an error: the URL is printed too
-export function openInBrowser(url: string): void {
+// Open a URL in the user's browser. Failing to is not an error, since the URL is printed too, but
+// the reason is told so the user knows to open it by hand
+export function openInBrowser(url: string, warn: (line: string) => void): void {
   const command = process.platform === 'darwin' ? 'open' : 'xdg-open'
   try {
-    Bun.spawn([command, url], { stdout: 'ignore', stderr: 'ignore' })
-  } catch {}
+    const child = Bun.spawn([command, url], { stdout: 'ignore', stderr: 'pipe' })
+    void child.exited.then(async (code) => {
+      if (code === 0) return
+      const why = (await new Response(child.stderr).text()).trim()
+      warn(`could not open the browser (${command} exited ${code}${why ? `: ${why}` : ''})`)
+    })
+  } catch (e) {
+    warn(`could not open the browser: ${e instanceof Error ? e.message : String(e)}`)
+  }
 }
