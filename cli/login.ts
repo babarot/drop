@@ -45,6 +45,15 @@ export interface LoginOptions {
 }
 
 export async function browserLogin(opts: LoginOptions): Promise<TokenExchangeResponse> {
+  // Find out now that there is no drop at the URL, rather than after sending the browser to a page
+  // that cannot load
+  try {
+    await fetch(new URL('/llms.txt', opts.url))
+  } catch {
+    throw new Error(
+      `cannot reach ${opts.url}. Is drop running there? (drop serve, or pass --url for another drop)`,
+    )
+  }
   const verifier = newVerifier()
   const challenge = toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
   const client = createClient({ baseUrl: opts.url })
