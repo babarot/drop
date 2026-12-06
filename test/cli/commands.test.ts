@@ -1,13 +1,20 @@
 // Checks the CLI's site and folder commands (cli/commands.ts) and its browser login (cli/login.ts)
 // against a drop serve over real HTTP. Runs only in the Bun project
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as cmd from '../../cli/commands'
 import { clientTokenPath } from '../../cli/config'
-import { MARKER, readMarker } from '../../cli/local'
+import { defaultDownloadDir, MARKER, readMarker, writeLocalFile } from '../../cli/local'
 import { browserLogin } from '../../cli/login'
 import { type LocalServer, startServer } from '../../cli/serve'
 import { matchCode } from '../../shared/api'
@@ -135,6 +142,40 @@ describe('site commands', () => {
     expect((await cmd.folderList(ctx)).map((f) => f.name)).toEqual(['new'])
     // drop serve's own client token has read, write and publish
     await expect(cmd.folderDelete(ctx, 'new')).rejects.toThrow('this token lacks the delete scope')
+  })
+
+  it('downloads only into a new or empty directory', async () => {
+    const { ctx } = start()
+    const created = await cmd.siteCreate(ctx, siteDir({ 'index.html': 'v1' }), {})
+    const dir = tmp('drop-cli-busy-')
+    writeFileSync(join(dir, 'mine.txt'), 'local work')
+    await expect(cmd.siteDownload(ctx, created.id, dir)).rejects.toThrow(/not empty/)
+  })
+
+  it('refuses a marker from another drop', async () => {
+    const { ctx } = start()
+    const dir = siteDir({ 'index.html': 'v1' })
+    await cmd.siteCreate(ctx, dir, {})
+    const elsewhere = { ...ctx, url: 'http://127.0.0.1:1' }
+    await expect(cmd.siteEdit(elsewhere, undefined, dir, {})).rejects.toThrow(/came from/)
+  })
+
+  it('downloads into a plain directory name only, and never through a symlink', async () => {
+    expect(defaultDownloadDir('my-site', 'id-1')).toBe('my-site')
+    for (const name of ['../up', '/abs', '..', '.hidden', 'a/b']) {
+      expect(defaultDownloadDir(name, 'id-1'), name).toBe('id-1')
+    }
+    const root = tmp('drop-cli-link-')
+    const outside = tmp('drop-cli-outside-')
+    mkdirSync(join(root, 'dl'))
+    symlinkSync(outside, join(root, 'dl', 'assets'))
+    expect(() => writeLocalFile(join(root, 'dl'), 'assets/x.css', new Uint8Array([1]))).toThrow(
+      /not a directory/,
+    )
+    symlinkSync(join(outside, 'target'), join(root, 'dl', 'page.html'))
+    expect(() => writeLocalFile(join(root, 'dl'), 'page.html', new Uint8Array([1]))).toThrow()
+    expect(existsSync(join(outside, 'x.css'))).toBe(false)
+    expect(existsSync(join(outside, 'target'))).toBe(false)
   })
 
   it('does not write outside the target directory, and never sends the marker', async () => {

@@ -1,7 +1,19 @@
 // The local side of the site commands: reading a file or a directory to send, writing a downloaded
 // Site, and the marker that remembers which Site and Version a directory came from.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { isJunk } from '../shared/files'
 import type { UploadFile } from '../shared/upload'
@@ -58,12 +70,38 @@ export function readLocal(path: string): Local {
   return { kind: 'dir', path: abs, files }
 }
 
-// Write one downloaded file. The server's Paths are normalized, but a path that would land outside
-// the directory is refused all the same
+// Write one downloaded file. The server's Paths are normalized, but what comes from a drop is not
+// trusted with the user's files: a path that would land outside the directory is refused, and so is
+// a symlink anywhere below the directory (an existing link could point the write elsewhere)
 export function writeLocalFile(dir: string, path: string, bytes: Uint8Array): void {
   const root = resolve(dir)
   const target = resolve(root, path)
   if (!target.startsWith(root + sep)) throw new Error(`refusing to write outside ${dir}: ${path}`)
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(target, bytes)
+  // The directory itself is the user's choice; what is below it comes from the drop
+  mkdirSync(root, { recursive: true })
+  let at = root
+  for (const segment of relative(root, dirname(target)).split(sep).filter(Boolean)) {
+    at = join(at, segment)
+    const st = lstatSync(at, { throwIfNoEntry: false })
+    if (st === undefined) mkdirSync(at)
+    else if (!st.isDirectory()) throw new Error(`refusing to write through ${at}: not a directory`)
+  }
+  // O_NOFOLLOW: a symlink in place of the file is refused rather than followed
+  const fd = openSync(
+    target,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
+    0o644,
+  )
+  try {
+    writeSync(fd, bytes)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+// The directory site download makes when none is given: the Source name if it is a plain name,
+// else the Site's id. A Source name comes from the drop and may hold / or .., which must not choose
+// where files are written
+export function defaultDownloadDir(sourceName: string, id: string): string {
+  return /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(sourceName) ? sourceName : id
 }

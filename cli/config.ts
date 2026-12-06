@@ -76,5 +76,10 @@ export function normalizeUrl(raw: string): string {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new ConfigError(`invalid url: ${raw}`)
   }
+  // The login's code and the token travel in the clear over http, so only to this machine
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+  if (url.protocol === 'http:' && !loopback) {
+    throw new ConfigError(`use https for ${url.host} (http is only for this machine)`)
+  }
   return url.origin
 }

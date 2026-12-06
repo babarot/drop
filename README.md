@@ -99,7 +99,8 @@ takes `--url` (else `DROP_URL`, else the drop you logged in to last, else
 An edit names the version it was made on, and drop refuses it if someone saved
 a newer one meanwhile. `drop site download` and `drop site create` (from a
 directory) leave a hidden `.drop-site.json` in the directory with the site and
-its version, and `drop site edit` reads it; for a single file, pass `--base N`.
+its version, and `drop site edit` reads it; for a single file, pass `--base N`. A download goes
+into a new or empty directory (by default one named after the site).
 `--force` overwrites the latest version instead. Hidden files are never sent.
 
 Each CLI login is a separate token you can revoke in the admin app (the menu,

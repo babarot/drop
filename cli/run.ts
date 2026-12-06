@@ -105,7 +105,7 @@ async function auth(sub: string | undefined, flags: Flags): Promise<unknown> {
       return { url, id: got.id, name: got.name, scopes: got.scopes }
     }
     case 'logout': {
-      const url = normalizeUrl(flags.url ?? creds.default ?? LOCAL_URL)
+      const url = normalizeUrl(flags.url ?? process.env.DROP_URL ?? creds.default ?? LOCAL_URL)
       const had = creds.hosts[url]
       delete creds.hosts[url]
       if (creds.default === url) delete creds.default

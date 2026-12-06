@@ -96,14 +96,14 @@ export function contentTypeOf(path: string): string {
 
 export const isPageType = (contentType: string): boolean => contentType === 'text/html'
 
-// Junk created by macOS. Dropped from directories and zips alike (shared by Ingest and CLI sync)
+// Junk created by macOS. Dropped from directories and zips alike (shared by Ingest and the CLI)
 export const isJunk = (path: string) => {
   const segments = path.split('/')
   return segments.includes('__MACOSX') || segments[segments.length - 1] === '.DS_Store'
 }
 
 // How a new Site's Entry is chosen: index.html at the root > exactly one HTML file > undecided
-// (null). When undecided, the admin UI asks the user to pick and the CLI does not sync (ADR-004)
+// (null). When undecided, the admin UI asks the user to pick and the CLI asks for --entry (ADR-004)
 export function pickEntry(pages: string[]): string | null {
   const root =
     pages.find((p) => p.toLowerCase() === 'index.html') ??

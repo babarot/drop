@@ -2,12 +2,13 @@
 // client, how to print) and returns what it printed as data, so --json prints the API's shapes and
 // tests can call the commands without a process.
 
+import { existsSync, readdirSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { FolderMeta, SiteMeta } from '../shared/api'
 import type { Client } from '../shared/client'
 import { pickEntry } from '../shared/files'
 import { sendTree } from '../shared/upload'
-import { readLocal, readMarker, writeLocalFile, writeMarker } from './local'
+import { defaultDownloadDir, readLocal, readMarker, writeLocalFile, writeMarker } from './local'
 
 export interface Context {
   url: string
@@ -96,6 +97,11 @@ export async function siteEdit(
 ): Promise<SiteMeta> {
   const local = readLocal(path)
   const marker = local.kind === 'dir' ? readMarker(local.path) : null
+  // The marker's Version is a Version of the drop it came from; on another drop the same number
+  // means nothing
+  if (marker && marker.url !== ctx.url) {
+    throw new Error(`${path} came from ${marker.url}, not ${ctx.url}; pass --url ${marker.url}`)
+  }
   const ref = siteRef ?? marker?.id
   if (!ref) throw new Error('name the site, or edit a directory made by site download')
   const site = await resolveSite(ctx, ref)
@@ -156,7 +162,13 @@ export async function siteDownload(
   dir: string | undefined,
 ): Promise<{ site: SiteMeta; dir: string; files: string[] }> {
   const site = await resolveSite(ctx, ref)
-  const target = dir ?? site.sourceName
+  const target = dir ?? defaultDownloadDir(site.sourceName, site.id)
+  // Only into a new or empty directory: downloading over a working copy would keep its local files
+  // and edits under a marker that says the latest Version, and the next edit would then commit them
+  // on top of a Version they were never based on (ADR-019)
+  if (existsSync(target) && readdirSync(target).length > 0) {
+    throw new Error(`${target} is not empty; download into a new directory`)
+  }
   const tree = await ctx.client.getFiles(site.id)
   for (const f of tree.files) {
     writeLocalFile(target, f.path, await ctx.client.readFileBytes(site.id, tree.version, f.path))

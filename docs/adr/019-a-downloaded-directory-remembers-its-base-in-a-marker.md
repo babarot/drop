@@ -24,11 +24,17 @@ no per-Site state.
 - The marker is the only thing that ties a directory to a Site. It is a file the user holds next
   to the files it describes; the CLI's own configuration keeps no per-Site state. Nothing reads or
   writes it except the commands named above, nothing watches the directory, and a stale marker
-  makes an edit fail with 409, never succeed on top of the wrong Version.
+  makes an edit fail with 409, never succeed on top of the wrong Version. For that, a download
+  goes only into a new or empty directory: downloading over a working copy would put the latest
+  Version in the marker next to files that were not based on it.
 - Hidden files (a path segment starting with a dot) are never sent, so the marker never becomes
   part of a Site, and neither do `.git` or editor files.
 - An edit with a single file has no marker and needs `--base`. `--force` sends the latest Version
   as `base`, only on the user's request.
+
+This replaces, in ADR-011's Decision, "and keeps no per-Site state": the CLI keeps none of its own,
+and the marker is the one piece of per-Site state, held in the directory it describes. The rest of
+that item (no watching, pushing or pulling of folders) stands.
 
 ## Alternatives
 
