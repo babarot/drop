@@ -191,6 +191,12 @@ describe('PATCH /api/sites/:id/tree', () => {
     expect(swap.status).toBe(200)
   })
 
+  it('reads a missing or null list as empty', async () => {
+    const id = await createTree('index.html', { 'index.html': 'x', 'a.css': 'a' })
+    expect((await patch(id, { base: 1, put: null, delete: ['a.css'] })).status).toBe(200)
+    expect((await patch(id, { base: 2, entry: 'index.html', delete: null })).status).toBe(200)
+  })
+
   it('answers 404 for a missing site', async () => {
     const res = await patch('00000000-0000-4000-8000-000000000000', { base: 1, delete: [] })
     expect(res.status).toBe(404)

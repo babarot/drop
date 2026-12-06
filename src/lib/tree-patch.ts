@@ -2,7 +2,7 @@
 // Instead of sending the whole tree again, the client sends only the Paths to add, replace or
 // delete, and the Entry. The server carries over the rows of the base version it does not touch
 
-import type { TreePatch as TreePatchRequest } from '../../shared/api'
+import type { ParsedTreePatch } from '../../shared/api'
 import {
   contentTypeOf,
   isPageType,
@@ -30,11 +30,7 @@ const pathOf = (raw: string): { path: string } | { error: string } => {
 // Normalizes the Paths and checks the request on its own (duplicates, sizes). The shape was checked
 // by the TreePatch schema (shared/api.ts). Checking against the tree (whether the Paths to delete
 // exist, limits) is done by applyPatch
-export function parsePatch(
-  body: Required<Omit<TreePatchRequest, 'entry'>> & {
-    entry?: string
-  },
-): TreePatch | { error: string } {
+export function parsePatch(body: ParsedTreePatch): TreePatch | { error: string } {
   const putRaw = body.put
   const deleteRaw = body.delete
   if (putRaw.length > MAX_FILES || deleteRaw.length > MAX_FILES) {

@@ -254,8 +254,7 @@ treeRoutes.put('/sites/:id/file', async (c) => {
   // overwrite it. title is derived again from the new body (falls back to sourceName without
   // <title>)
   const title = (await extractHtmlTitle(upload.file)) ?? row.sourceName
-  // Replace only the Entry and carry the other files over from the current tree (phase 3,
-  // decision 1)
+  // Replace only the Entry and carry the other files over from the current tree
   const entry = await putEntry(c.var.backend, id, row.entryPath, upload.file)
   const current = await listFiles(c.var.backend, id)
   const files = [...current.filter((f) => f.path !== row.entryPath).map(toNewFile), entry]

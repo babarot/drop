@@ -113,7 +113,7 @@ export function useSiteUploads({ folder, reload, setToast, setError }: Options) 
   )
 
   // Run one draft. A single loose HTML takes the existing route (POST /sites for new, an Entry-only
-  // replace for updates, keeping the other files. Decision 1). Everything else is sent as a tree
+  // replace for updates, keeping the other files). Everything else is sent as a tree
   const runDraft = useCallback(
     (key: string, draft: SiteDraft, target?: SiteMeta): Promise<SiteMeta | null> => {
       const only = draft.files.length === 1 ? draft.files[0] : undefined

@@ -6,7 +6,8 @@ Accepted
 
 ## Context
 
-The admin API (ADR-011) has several clients: the admin app, the CLI, and an MCP server to come.
+The admin API (ADR-011) has several clients: the admin app today, and the CLI and an MCP server to
+come.
 The request and response types were written twice, once for the Worker and once for the admin
 app, and every route checked its body by hand. The admin app's calls to the API lived in the app,
 so the CLI would have needed its own copy of each route's URL, method and body.
@@ -43,8 +44,8 @@ the menus).
 
 ## Consequences
 
-- A change to a route's body or response is made in `shared/api.ts` first; the Worker, the admin
-  app and the CLI then fail to compile where they disagree.
+- A change to a route's body or response is made in `shared/api.ts` first; the Worker and every
+  client built on the shared client then fail to compile where they disagree.
 - `shared/` must stay free of runtime-specific APIs (DOM, Workers bindings, Bun), since all three
   build it.
 - zod is a dependency of the Worker and the CLI.

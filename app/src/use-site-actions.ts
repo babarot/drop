@@ -58,12 +58,7 @@ export function useSiteActions({ toast, reload, setToast, setError, setHistorySi
           : 'Could not copy. Please try again',
       })
     },
-    [
-      setError, // If the reservation did not work, ask the user to press again. Holding the issued link and
-      // waiting for a second click would also work, but pressing again gets the full 10 minutes, so
-      // it is not kept
-      setToast,
-    ],
+    [setError, setToast],
   )
 
   const handleDownload = useCallback(

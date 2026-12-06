@@ -160,11 +160,20 @@ export type TreePut = z.infer<typeof TreePut>
 // PATCH /api/sites/:id/tree: the changes to the base Version's tree
 export const TreePatch = z.object({
   base: versionNumber('base must be a version number'),
-  put: z.array(TreeFile, { error: 'put and delete must be arrays' }).default([]),
-  delete: z.array(z.string(), { error: 'put and delete must be arrays' }).default([]),
+  // A missing or null list is an empty one
+  put: z
+    .array(TreeFile, { error: 'put and delete must be arrays' })
+    .nullish()
+    .transform((v) => v ?? []),
+  delete: z
+    .array(z.string(), { error: 'put and delete must be arrays' })
+    .nullish()
+    .transform((v) => v ?? []),
   entry: z.string({ error: 'entry: path must be a string' }).optional(),
 })
+// What a client sends, and what the Worker has after validation (lists always present)
 export type TreePatch = z.input<typeof TreePatch>
+export type ParsedTreePatch = z.output<typeof TreePatch>
 
 export const FolderCreate = z.object({ name: name('name is required') })
 export type FolderCreate = z.infer<typeof FolderCreate>
