@@ -21,7 +21,12 @@ Prefer what can be undone. When it is unclear whether a Site is still needed, pr
 
 ## 3. Wait for the user's answer
 
-Act only on the items the user approves. If they change the list, show the new list before acting. A request such as "delete all the test pages" approves the kind of Site, not a list you have not shown: show the list first.
+When the user named the Sites themselves (by name, or as the page made earlier in this conversation) and each one matches exactly one Site, that is their approval: act on those without asking again. Otherwise show the table first and wait:
+
+- A request by kind, such as "delete all the test pages", approves the kind of Site, not a list you have not shown.
+- A name that matches more than one Site, or none exactly, needs the user to pick.
+
+Act only on the items the user approves. If they change the list, show the new list before acting.
 
 ## 4. Act and report
 
