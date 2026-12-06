@@ -3,13 +3,16 @@
 // checks decide what it may do; a client given every scope can do everything the admin app can.
 // A Site's files do not travel through MCP, apart from one HTML page or one text file read: a tool
 // returns a one-time URL and the client sends or fetches them with an ordinary HTTP request.
+// Skills (src/mcp/skills.ts) are served beside the tools; nothing here relies on a client reading them.
 
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills'
 import * as z from 'zod'
 import themingGuide from '../../docs/theming.md'
 import { type FolderMeta, SCOPES, type Scope, type SiteMeta } from '../../shared/api'
 import { ApiError, type Client, StaleBaseError } from '../../shared/client'
 import { sendPatch } from '../../shared/upload'
+import { skillCatalog } from './skills'
 import { issueTicket, TICKET_LIFETIME_MS } from './tickets'
 import { TRANSFER_LIMITS, type TransferContext } from './transfer'
 
@@ -244,7 +247,7 @@ export function createServer(ctx: McpContext): McpServer {
     {
       title: 'Search Sites',
       annotations: reads,
-      description: `Sites, newest first, a page at a time: by words in the title or source name, by folder, or by visibility. Returns total; pass offset to get the next page (${SEARCH_DEFAULT} by default, at most ${SEARCH_MAX}).`,
+      description: `Sites, newest first (by when they were created), a page at a time: by words in the title or source name, by folder, or by visibility. Each says when it last changed (a new version, or being made public or private). Returns total; pass offset to get the next page (${SEARCH_DEFAULT} by default, at most ${SEARCH_MAX}).`,
       inputSchema: z.object({
         query: z.string().optional().describe('Words to match in the title or source name'),
         folder: z.string().optional().describe('A folder name or id, or "unfiled"'),
@@ -277,6 +280,7 @@ export function createServer(ctx: McpContext): McpServer {
             version: site.version,
             published: site.published,
             folder: site.folderId ? (names.get(site.folderId) ?? null) : null,
+            updated: site.updatedAt,
           })),
         })
       }),
@@ -445,7 +449,7 @@ export function createServer(ctx: McpContext): McpServer {
       title: 'Restore an older version',
       annotations: writes,
       description:
-        'Add the content of an older version as a new version (nothing is overwritten, so this can itself be undone). Without version, the one before the current.',
+        'Add the content of an older version as a new version (nothing is overwritten, so this can itself be undone). Without version, the one before the current. A restore has no base and is not refused when a version was saved meanwhile: check list_versions first and name the version.',
       inputSchema: z.object({
         site: z.string().describe("The Site's id or source name"),
         version: z.number().int().min(1).optional(),
@@ -483,7 +487,7 @@ export function createServer(ctx: McpContext): McpServer {
       title: 'Issue a share link',
       annotations: destroys,
       description:
-        'A link that lets anyone read a private Site until it expires. Confirm with the user before issuing one, unless they asked for it.',
+        'A link that lets anyone read a private Site, every file of it, until it expires. Not for a published Site: give its own URL. Confirm with the user before issuing one, unless they asked for it.',
       inputSchema: z.object({ site: z.string().describe("The Site's id or source name") }),
     },
     async ({ site: ref }) =>
@@ -500,7 +504,7 @@ export function createServer(ctx: McpContext): McpServer {
       title: 'Delete a Site',
       annotations: destroys,
       description:
-        'Delete a Site with all its versions. This cannot be undone: confirm with the user first, unless they asked for it.',
+        'Delete a Site with all its versions. This cannot be undone: confirm with the user first, unless they asked for it. Asking to delete a kind of Site (all the test pages) is not asking for particular Sites: show them the list first.',
       inputSchema: z.object({ site: z.string().describe("The Site's id or source name") }),
     },
     async ({ site: ref }) =>
@@ -591,8 +595,26 @@ export function createServer(ctx: McpContext): McpServer {
   return server
 }
 
-export function handleMcp(req: Request, ctx: McpContext, auth: McpAuth): Promise<Response> {
-  const handler = createMcpHandler(() => createServer(ctx), { legacy: 'stateless' })
+export async function handleMcp(
+  req: Request,
+  ctx: McpContext,
+  auth: McpAuth,
+  skills: Promise<SkillCatalog | null> = skillCatalog(),
+): Promise<Response> {
+  const catalog = await skills
+  const handler = createMcpHandler(
+    () => {
+      const server = createServer(ctx)
+      try {
+        catalog?.attach(server)
+      } catch (e) {
+        // Skills only guide: a server without them still has its tools (ADR-024)
+        console.error('MCP skills are not served:', e)
+      }
+      return server
+    },
+    { legacy: 'stateless' },
+  )
   return handler.fetch(req, {
     authInfo: { token: auth.token, clientId: auth.clientId ?? '', scopes: auth.scope },
   })

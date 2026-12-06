@@ -288,6 +288,7 @@ describe('tools', () => {
       'name',
       'published',
       'title',
+      'updated',
       'version',
     ])
     expect(sites[0]?.folder).toBe('tool-folder')

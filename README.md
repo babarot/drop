@@ -81,6 +81,11 @@ one HTML page or one text file, files are not sent through MCP: a tool returns
 a URL that works once, and the client sends a gzipped tar (or one HTML file) to
 it with curl, or fetches one from it.
 
+Beside its tools, the server serves skills (ADR-024): how to write a page for
+drop, change a site, tidy up and share, for clients that read skills (Claude
+Code shows them as `/drop:write-page` and so on). The tools work the same
+without them.
+
 ### Setting it up
 
 1. Create a KV namespace for the OAuth state:
