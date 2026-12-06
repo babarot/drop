@@ -10,7 +10,7 @@ import {
 } from 'react'
 import type { SiteFilesResponse, SiteMeta } from '../../../shared/api'
 import { encodePath } from '../../../shared/files'
-import { fetchFilesBase, fetchSiteFiles } from '../api'
+import { fetchFilesBase, fetchSiteFiles, StaleBaseError } from '../api'
 import { ancestorsOf, buildFileTree, type TreeDir, type TreeFile } from '../lib/file-tree'
 import { isJunk } from '../lib/ingest'
 import { type IncomingFile, sendPatch } from '../lib/upload'
@@ -136,8 +136,14 @@ export function FilesDialog({ site, onCopied, onChanged, onClose }: Props) {
         await sendPatch(site.id, tree.version, change, (m) => setBusy(`${label} ${m}`))
         onChanged()
       } catch (e) {
-        // On 409 (StaleTreeError), the reloaded list shows the update made elsewhere
-        setError(e instanceof Error ? e.message : 'update failed')
+        // On 409 (StaleBaseError), the reloaded list shows the update made elsewhere
+        setError(
+          e instanceof StaleBaseError
+            ? 'It was updated elsewhere, so the list was reloaded'
+            : e instanceof Error
+              ? e.message
+              : 'update failed',
+        )
       } finally {
         await load().catch(() => {})
         setBusy(null)
