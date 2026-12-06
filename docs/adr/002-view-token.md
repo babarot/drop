@@ -52,15 +52,15 @@ This constraint cannot be reconstructed just by reading the code. Reordering the
 silently revives the oracle. The regression test is "answers 404 (not 410) for a forged token" in
 `test/app.test.ts`.
 
-### The same authorization order on all four surfaces
+### The same authorization order on every surface
 
-The four surfaces `/p/:id` (the shell), `/p/:id/raw`, `/p/:id/source` and `/p/:id/:filename` use the same order
-(`authorize` in `src/routes/view.ts`).
+Every surface of a Site (the shell, its files and its source) uses the same order
+([src/routes/view.ts](../../src/routes/view.ts)).
 
 1. If there is no row, 404
 2. If `published`, serve
 3. Verify `token`: if `valid`, serve / if `expired`, 410 / if `invalid`, go on
-4. If the admin cookie passes verification, serve (except `/raw`)
+4. If the admin's sign-in passes verification, serve (except Pages, which only a token opens)
 5. Otherwise, 404
 
 Expired takes precedence over the admin cookie. Answering the state of the credential carried in the URL is more
@@ -73,8 +73,8 @@ authorization gate and plays no part in which chrome is shown.
 ### The shell passes the token it received to the iframe as is
 
 If the shell issued a fresh token, anyone holding the link could extend the expiry indefinitely just by reloading.
-When `access === 'token'`, the received value is put verbatim into `/p/:id/raw?token=...`. Only when the admin opens
-it with the cookie (no token in the URL) is one issued on the spot, as before.
+When the shell was opened with a token, the received value is put verbatim into the iframe's URL. Only when the
+admin opens it signed in (no token in the URL) is one issued on the spot, as before.
 
 ### Revocation is by expiry only
 

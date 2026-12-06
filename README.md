@@ -7,26 +7,20 @@ and keeps it private until you publish or share it.
 drop runs on Cloudflare (Workers, D1 and R2), so sites can be opened,
 published or shared on the web. Sites are put on it through its admin API. The
 admin app (`/sites`) is one client of it: drop files, a directory or a zip into
-the browser to create a site or a new version of one. The `drop` CLI is
-another: log in once, then create, download and upload sites from the terminal,
-so an AI tool can publish what it made.
+the browser to create a site or a new version of one. AI clients such as Claude
+Code are another, through drop's MCP server: they create sites, read them and
+send new versions, so a page an agent made lands on drop instead of in a chat.
 
-## Quick start
+drop keeps no credentials of its own. You sign in through Cloudflare Access,
+and an AI client gets a token only after you approve it in the browser.
 
-```sh
-drop auth login --url https://drop.example.com   # approve this CLI in the browser
-drop site create ./my-page                       # prints the site's URL
-drop site download my-page ./work                # edit the files in ./work, then
-drop site upload ./work
-```
-
-To try drop without Cloudflare, `drop serve` runs the same drop on your
+To try drop without Cloudflare, `pnpm serve` runs the same drop on your
 machine; see [Running drop on your machine](#running-drop-on-your-machine).
 
 ## Running your own instance on Cloudflare
 
-`wrangler.toml` in the repository is neutral: it has no domain and a placeholder
-D1 id, and it is what local development and the tests use. A deployment builds
+`wrangler.toml` in the repository is neutral: it has no domain and placeholder
+ids, and it is what local development and the tests use. A deployment builds
 its own config, `wrangler.deploy.json`, from variables (`scripts/deploy-config.ts`,
 ADR-005), and the GitHub Actions workflow does that for you.
 
@@ -38,28 +32,35 @@ ADR-005), and the GitHub Actions workflow does that for you.
    npx wrangler r2 bucket create drop-files
    ```
 
-3. Set the Worker secrets, each at least 32 random characters: the admin
-   token, the secret that signs the admin's session, and the secret that signs
-   view tokens.
+3. Set the secret that signs view tokens, at least 32 random characters:
 
    ```sh
-   npx wrangler secret put DROP_ADMIN_TOKEN
-   npx wrangler secret put DROP_SESSION_SECRET
    npx wrangler secret put PREVIEW_SECRET
    ```
-4. In the fork's settings, add the repository variables and secrets:
+
+4. In Cloudflare Zero Trust, add a self-hosted Access application for the admin
+   app and the API: destinations `<DROP_DOMAIN>/sites` and `<DROP_DOMAIN>/api`,
+   with a policy that allows you. The rest of the domain (`/p/`, where sites
+   are served) must stay outside Access. Note its AUD tag. In the application's
+   cookie settings, turn on HttpOnly and set SameSite to Strict, and leave the
+   path restriction off: drop recognizes you on `/p/` by that cookie, and the
+   Worker cannot check these settings for you (ADR-021). To call the API from a
+   script, also allow an Access service token in the policy.
+5. In the fork's settings, add the repository variables and secrets:
 
    | Variable | Value |
    |---|---|
    | `DROP_DOMAIN` | the host name to serve on (a custom domain on Cloudflare) |
    | `D1_DATABASE_ID` | the id from `wrangler d1 create` |
+   | `ACCESS_TEAM_DOMAIN` | your team domain, `<team>.cloudflareaccess.com` |
+   | `ACCESS_AUD` | the AUD tag from step 4 |
    | `WORKER_NAME`, `D1_DATABASE_NAME`, `R2_BUCKET` | optional, if you chose other names |
 
    Secrets: `CLOUDFLARE_API_TOKEN` (with permission to edit Workers, D1 and R2)
    and `CLOUDFLARE_ACCOUNT_ID`. The deploy job runs in the `production`
    environment, so put them there and limit its deployment branches to `main`
    (repository secrets also work, but every job can read those).
-5. Push to `main`. The workflow runs the tests, applies the D1 migrations and
+6. Push to `main`. The workflow runs the tests, applies the D1 migrations and
    deploys. Without `D1_DATABASE_ID` it only runs the tests.
 
 To deploy from your machine instead, export the same variables and run
@@ -67,75 +68,86 @@ To deploy from your machine instead, export the same variables and run
 `npx wrangler d1 migrations apply DB --remote --config wrangler.deploy.json`
 after `pnpm deploy:config`).
 
-## The CLI
-
-Download the archive for your platform from the
-[releases](https://github.com/babarot/drop/releases) and put `drop` on your
-`PATH`. With Nix, the package is in
-[babarot/nur-packages](https://github.com/babarot/nur-packages) (`drop`).
-
-From the repository, run it with `pnpm cli <command>`, or build a single
-binary with `pnpm build:cli` (written to `dist/drop`).
-
-| Command | What it does |
-|---|---|
-| `drop auth login [--url U] [--scopes read,write,publish]` | Log in from the browser: the admin app asks you to approve this CLI, and the CLI keeps its own token. |
-| `drop auth logout`, `drop auth status` | Forget the token, or show which drop and token commands use. |
-| `drop site create <path>` | Make a site from an HTML file or a directory, and print its URL. |
-| `drop site upload [<site>] <path> [--base N \| --force]` | Change a site with a file (its entry page) or a directory. |
-| `drop site view <site>`, `drop site list` | Show a site, or list them (`--folder`, `--query`). |
-| `drop site download <site> [<dir>]` | Fetch a site's files and the version they come from. |
-| `drop site move <site> <folder>` | Put a site in a folder (`unfiled` to take it out). |
-| `drop site publish <site>`, `unpublish`, `share` | Make a site public or private, or issue a share link. |
-| `drop folder list`, `create`, `rename`, `delete` | Manage folders. |
-| `drop version` | Print the version of the binary. |
-
-`<site>` is a site's id or its source name. Every site and folder command
-takes `--url` (else `DROP_URL`, else the drop you logged in to last, else
-`drop serve` on this machine) and `--json`, which prints the API's response.
-`DROP_TOKEN` overrides the stored token.
-
-An upload names the version it was made on, and drop refuses it if someone saved
-a newer one meanwhile. `drop site download` and `drop site create` (from a
-directory) leave a hidden `.drop-site.json` in the directory with the site and
-its version, and `drop site upload` reads it; for a single file, pass `--base N`. A download goes
-into a new or empty directory (by default one named after the site).
-`--force` overwrites the latest version instead. Hidden files are never sent.
-
-Each CLI login is a separate token you can revoke in the admin app (the menu,
-then client tokens). `drop serve` also gives the CLI on the same machine a
-token of its own, so no login is needed there. Credentials are kept in
-`$XDG_CONFIG_HOME/drop/credentials.json`, readable only by you.
-
 ## MCP
 
-`drop mcp` runs an MCP server on stdio with the CLI's login, for agents such as
-Claude Code and Codex. Its tools create, upload, get, list, download and move
-sites, and pass local files by path. It has no tool that deletes, publishes or
-makes a site private: those are left to you, in the admin app or the CLI.
+drop's MCP server runs on a host of its own, in the same Worker (ADR-022). Its
+tools create, upload, get, list, download and move sites. It has no tool that
+deletes a site, publishes it or makes it private, or issues a share link: those
+are left to you, in the admin app. Apart from one HTML page, which a tool
+accepts as an argument, files are not sent through MCP: a tool returns a URL
+that works once, and the client sends a gzipped tar (or one HTML file) to it
+with curl, or fetches one from it.
+
+### Setting it up
+
+1. Create a KV namespace for the OAuth state:
+
+   ```sh
+   npx wrangler kv namespace create drop-oauth   # note the id
+   ```
+
+2. In Cloudflare Zero Trust, add a second self-hosted Access application whose
+   destination is only `<MCP_HOST>/authorize`, with a policy that allows the
+   people who may connect. The rest of the MCP host must stay outside Access.
+   Note its AUD tag.
+3. Add these variables besides the ones above, then deploy:
+
+   | Variable | Value |
+   |---|---|
+   | `MCP_HOST` | the MCP server's host name, other than `DROP_DOMAIN` |
+   | `OAUTH_KV_ID` | the id from step 1 |
+   | `ACCESS_MCP_AUD` | the AUD tag from step 2 |
+   | `MCP_REDIRECT_ALLOWLIST` | optional: more redirect URIs clients may use, comma separated |
+
+   Without `MCP_HOST` none of this is deployed.
+
+Clients are sent the authorization code only on loopback addresses, which
+covers Claude Code and Codex on your machine. claude.ai's callback is not
+allowed unless you add it to `MCP_REDIRECT_ALLOWLIST`: every claude.ai user
+presents the same client, so the consent page cannot tell your connection from
+one someone else started and got you to approve.
+
+### Connecting a client
+
+The server URL is `https://<MCP_HOST>/mcp`.
 
 ```sh
-claude mcp add drop -- drop mcp
+claude mcp add --transport http -s user drop https://mcp.example.com/mcp
+codex mcp add drop --url https://mcp.example.com/mcp && codex mcp login drop
 ```
 
-Without a login, the first tool call opens the browser login with `read` and
-`write` only, and returns the approval page for you to open if the browser did
-not.
+On the first connection the browser goes through Access, then a consent page
+that names the client and what it will be able to do. Deny it if you did not
+just start connecting that client yourself. Clients must support Client ID
+Metadata Documents; there is no dynamic client registration.
+
+### Revoking access
+
+Removing someone from the Access policy stops new sign-ins, but clients that
+already connected keep refreshing their tokens. To end those too, delete the
+person's grants and tokens from the OAuth KV namespace (the key layout is that
+of `@cloudflare/workers-oauth-provider`):
+
+```sh
+{ npx wrangler kv key list --namespace-id <OAUTH_KV_ID> --remote --prefix "grant:someone@example.com:"; \
+  npx wrangler kv key list --namespace-id <OAUTH_KV_ID> --remote --prefix "token:someone@example.com:"; } \
+  | jq -s 'add | map(.name)' > keys.json
+npx wrangler kv bulk delete --namespace-id <OAUTH_KV_ID> --remote keys.json
+```
 
 ## Running drop on your machine
 
-`drop serve [--port N]` runs the same drop on `127.0.0.1` (default port 8789),
-with SQLite and a folder for files instead of D1 and R2, and no account. It is
-for trying drop before setting up Cloudflare, for checking a change while
-developing it (`mise run preview`), or for using drop on one machine only. It
-is not part of using a hosted drop.
+`pnpm serve` (`bun cli/main.ts serve [--port N] [--no-open] [--seed DIR]`) runs
+the same drop on `127.0.0.1` (default port 8789), with SQLite and a folder for
+files instead of D1 and R2, and no account. It is for trying drop before
+setting up Cloudflare and for checking a change while developing it
+(`mise run preview`). It has no MCP server.
 
-It opens a one-time URL that logs the browser in to its admin app (it prints
-it too; `--no-open` only prints it). The CLI on
-the same machine talks to it without `drop auth login`, with a token
-`drop serve` keeps for it.
+It opens a one-time URL that logs the browser in to its admin app (it prints it
+too; `--no-open` only prints it). `--seed DIR` makes a site from each HTML file
+and subdirectory of `DIR`.
 
-`drop serve` keeps its SQLite database, stored files and secrets in
+It keeps its SQLite database, stored files and secrets in
 `$XDG_DATA_HOME/drop/` (`~/.local/share/drop/`); set `DROP_DATA_DIR` to use
 another directory.
 
@@ -146,8 +158,9 @@ another directory.
   published site, and a private site answers the same 404 as a missing one
   unless the request carries a valid view token.
   `/sites` (the admin app) and `/api/*` belong to the admin: the Worker
-  answers `/api/*` only for the admin's token or its session, and the admin
-  app works only through `/api/*`.
+  answers `/api/*` only for someone Cloudflare Access let through, and the
+  admin app works only through `/api/*`. The MCP server lives on another host
+  and reaches the API in the Worker with its client's scopes.
 - A visitor's world is flat. To a visitor, `/p/:id` is a self-contained page
   with no parent and no siblings: the public side shows no link to the list, no
   navigation to other sites, nothing that hints at a collection (such as "1 of
@@ -157,8 +170,8 @@ another directory.
   iframe.
 - Only the admin sees the collection. The list, uploads and folders live in
   `/sites`. Admin UI on a public page (the bar in the shell) is rendered only
-  when the server has verified the admin's credential (the admin token or
-  its session), never on the mere presence of a cookie.
+  when the server has verified the admin's sign-in (the Access cookie),
+  never on the mere presence of a cookie.
 - Defend the API, not the hosted HTML's network access. Hosted HTML may
   legitimately fetch external APIs (visualization demos and the like), so drop
   does not add `connect-src 'none'`. Instead `/api/*` requires the
@@ -176,7 +189,7 @@ pnpm dev          # Workers locally (wrangler dev) on port 8788
 pnpm typecheck
 pnpm lint
 pnpm test         # the suite on the Workers backend, then on the Bun backend (needs Bun)
-pnpm build:cli    # single binary in dist/drop
+pnpm serve        # drop on 127.0.0.1 with SQLite (see above)
 ```
 
 Design decisions are recorded in `docs/adr/`, and the vocabulary used in code

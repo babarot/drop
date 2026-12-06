@@ -23,7 +23,7 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 | Entry | エントリ | The Page shown first when `/p/:id` is opened. Each Version has one | `versions.entry_path` (authoritative), `sites.entry_path` (a copy from the current Version), `entryPath` (default `index.html`) |
 | Asset | アセット | A File that is not HTML (images, PDFs, CSS and so on). It belongs to a Version, and adding, replacing or deleting one always creates a new Version. | Adding and deleting in the admin app is `PATCH /api/sites/:id/tree` (`src/lib/tree-patch.ts`, the files dialog `files…`). |
 | Object | オブジェクト | The content in R2. Keyed by the content hash and shared across Versions and Paths. Pruning deletes only those no File refers to any more | `sites/{siteId}/objects/{sha256}` (`objectKeyOf`). Every File has one (ADR-013) |
-| Source name | ソース名 | The name of a Site, unique across Sites (ADR-014). Taken from what was dropped (without extension) unless given. Used to match a re-drop, to name a Site in the CLI and as the download name; it does not change on replace | `sourceName`, `sites.source_name` |
+| Source name | ソース名 | The name of a Site, unique across Sites (ADR-014). Taken from what was dropped (without extension) unless given. Used to match a re-drop, to name a Site in MCP tools and as the download name; it does not change on replace | `sourceName`, `sites.source_name` |
 | Title | タイトル | The human-facing label of a Site. Always derived from the `<title>` of the current HTML, falling back to the Source name | `title` |
 | Folder | フォルダ | The organizing shelf for Sites, used only in the admin app. A Site belongs to at most one Folder. Never exposed on the public side | `folders` table, `folderId` |
 
@@ -31,16 +31,16 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 
 | Term | Japanese | What it refers to | Name in code |
 |---|---|---|---|
-| Admin | 管理者 | The only person who can upload and manage (me). Comes in with the admin token (ADR-012) | `isAdmin`, `isAdminViewer` |
-| Admin token | 管理者のトークン | The admin's credential (at least 32 characters). Entered only at /login, where it turns into a signed cookie with an expiry; it is never accepted as a Bearer token (ADR-017) | `tokenAuth` (`src/backend/token-auth.ts`), `DROP_ADMIN_TOKEN` |
-| Site marker | Site のマーカー | The hidden `.drop-site.json` that `drop site download` and `drop site create` leave in a directory: the drop, the Site and the Version the files are based on. `drop site upload` sends that Version as base, and rewrites it after a change. It is never sent (ADR-019) | `MARKER`, `readMarker` (`cli/local.ts`) |
-| Client token | クライアントトークン | The credential of one client (the CLI on one machine, an MCP server), sent as a Bearer token. It has a name and Scopes and is revoked on its own from the admin app (ADR-017) | `tokens` table, `TokenMeta`, `createToken` (`src/lib/client-tokens.ts`) |
-| Scope | スコープ | What a Client token may do: `read`, `write`, `publish`, `delete`. A browser session may do everything | `Scope`, `SCOPES` (`shared/api.ts`), `need`, `sessionOnly` (`src/middleware/scope.ts`) |
-| Browser login | ブラウザでのログイン | How a client gets its Client token: the client waits on 127.0.0.1, the admin approves it in the admin app, the browser brings a one-time code back to the client, and the client trades the code for the token at /api/auth/token (ADR-017) | `/api/auth/approve`, `/api/auth/token`, `auth_codes` table |
+| Admin | 管理者 | The only person who can upload and manage (me). Signed in by Cloudflare Access, or by `drop serve`'s one-time URL on one machine; drop keeps no credentials of its own (ADR-021) | `isAdmin`, `isAdminViewer`, `accessAuth` (`src/backend/access-auth.ts`), `serveAuth` (`src/backend/serve-auth.ts`) |
+| MCP client | MCP クライアント | An AI client (Claude Code, Codex) connected to the MCP server on the MCP host. It holds an OAuth token the Admin approved on the consent page, and acts only through its tools (ADR-022) | `src/mcp/`, `McpProps` |
+| MCP host | MCP ホスト | The host name of its own on which the Worker serves the MCP server, the OAuth endpoints and One-time URLs, and nothing else (ADR-022) | `MCP_HOST`, `handleMcpHost` |
+| Grant | 許可 | What the Admin's approval of one MCP client leaves in KV, with the client's tokens stored beside it under the same email and id. Revoking a client means deleting the grant and its tokens; a token whose grant is gone still works until it expires (ADR-022) | `grant:{email}:{id}` and `token:{email}:{id}:…` keys in `OAUTH_KV` |
+| One-time URL | 一回限りの URL | A URL a tool returns for sending or fetching a Site's files with an ordinary HTTP request. It works once and expires soon, and what it does is fixed when issued (ADR-022) | `transfer_tickets` table, `issueTicket`, `redeemTicket`, `/transfer/:token` |
+| Scope | スコープ | What an MCP client may do. The API knows `read`, `write`, `publish` and `delete`; an MCP client's token holds at most `read` and `write`. A person signed in may do everything | `Scope`, `SCOPES` (`shared/api.ts`), `need`, `sessionOnly` (`src/middleware/scope.ts`) |
 | Visitor | 訪問者 | Any viewer other than the Admin | (no type) |
 | Published / Private | 公開 / 非公開 | The visibility of a Site. A private Site returns the same 404 as a nonexistent Site | `published` |
 | View token | ビュートークン | A short-lived HMAC credential that lets someone read a private Site. It has two scopes: view (Preview and Share link; signs `{siteId}.{exp}`) and history (History preview; signs `history:{siteId}.{exp}`). A token of the other scope is invalid (docs/adr/002-view-token.md) | `createViewToken`, `verifyViewToken`, `TokenScope`, `?token=` |
-| Preview | プレビュー | The use of a View token issued automatically for the iframe when the admin opens their own private Site. It expires 12 hours after issue (on the public side, never past the admin's session). Only the browser session can get one (ADR-017) | `adminSessionExpiry`, `apiSessionExpiry`, `createViewTokenUntil` |
+| Preview | プレビュー | The use of a View token issued automatically for the iframe when the admin opens their own private Site. It expires with the admin's Access session (ADR-002, ADR-021); `drop serve` gives it a fixed lifetime instead. A person signed in can get one; an MCP client cannot (`sessionOnly`) | `adminSessionExpiry`, `apiSessionExpiry`, `createViewTokenUntil` |
 | History preview | 履歴プレビュー | The use that shows the file tree of a past Version in an iframe, to the admin only. Requires a history-scope View token even for a published Site. It expires like a Preview | `/p/:id/h/:token/:version/*path`, `/api/sites/:id/history-base` |
 | Share link | 共有リンク | A URL with a View token, to give to someone else (TTL 10 minutes) | menu key `share-link`, `SHARE_TTL_SECONDS`, UI label `copy share link` |
 
@@ -57,7 +57,7 @@ Concepts that exist in the current code. Names in the code, the API and D1 match
 | Term | Japanese | What it refers to |
 |---|---|---|
 | Drop | ドロップ | The user's act of throwing files into the admin app. Used only in UI text, never in type or variable names (it collides with the app's name) |
-| Ingest | インジェスト | Turning what was dropped (files, a directory, a zip) into a list of files with Paths on the client (`ingest()`, `IncomingFile`) |
+| Ingest | インジェスト | Turning what was dropped (files, a directory, a zip) into a list of files with Paths on the client (`ingest()`, `IncomingFile`). Archives sent to a One-time URL are tar, unpacked by the Worker (`src/lib/tar.ts`) |
 | Upload | アップロード | The sequence that sends only the Objects the server does not have, then Commits the list of Paths to create a Version. It keeps no session state. Creating a new Site and Replace both follow these steps (`sendTree`, `PUT /api/sites/:id/objects/:sha256`, `PUT /api/sites/:id/tree`) |
 | Replace | 差し替え | Adding a new Version to an existing Site. Either send the whole tree (`PUT .../tree`) or send only the changes (`PATCH .../tree`) |
 | Restore | 復元 | Adding the content of a past Version as a new Version (the past Version is not rewritten) |

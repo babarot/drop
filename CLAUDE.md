@@ -21,7 +21,9 @@ When adding a new concept, update the glossary before the code.
 
 - `src/` — the Worker (Hono). `routes/api.ts` mounts the admin API (one module per resource in `routes/api/`), `routes/view.ts` is public delivery. `app.ts` holds
   all the routes, and the entry point (`index.ts` for Workers) sets up the Backend from `backend/` (the swappable
-  parts: D1, R2, admin authentication and so on) and hands it over
+  parts: D1, R2, admin authentication and so on) and hands it over. `index.ts` routes by host: the MCP host
+  goes to `mcp/` (the remote MCP server, its OAuth endpoints and one-time URLs, ADR-022), which calls the admin
+  API in the same Worker
 - `cli/` — `drop serve`, the development server (Bun. `pnpm serve`). It runs drop without Cloudflare
   (127.0.0.1 only. Authentication is a one-time URL, `src/backend/serve-auth.ts`)
 - `app/src/` — the admin SPA (React, under `/sites/`. Only the admin, signed in through Cloudflare Access)
