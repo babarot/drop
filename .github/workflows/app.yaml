@@ -49,10 +49,7 @@ jobs:
     name: Deploy
     # Deploys only where the instance is configured (repository variables, ADR-005); a fork without
     # them runs Verify only.
-    # Paused: the code is being reworked with breaking changes to the schema and authentication, so
-    # nothing is deployed until a new instance is set up for it. The running instance stays on the
-    # last deployed version, and its D1 must never get the reworked migrations.
-    if: false && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.D1_DATABASE_ID != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.D1_DATABASE_ID != ''
     needs: [ci]
     # The Cloudflare secrets live in this environment, limited to main, so other jobs and branches
     # cannot read them
