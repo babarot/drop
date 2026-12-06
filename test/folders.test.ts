@@ -1,6 +1,6 @@
 import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { FolderMeta, SiteMeta } from '../src/types'
+import type { FolderMeta, SiteMeta } from '../shared/api'
 import { upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }

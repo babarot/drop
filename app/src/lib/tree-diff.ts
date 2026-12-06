@@ -1,7 +1,7 @@
 // Comparison of the file trees of two Versions (the history diff. ADR-004).
 // Does not depend on React
 
-import type { VersionFileMeta, VersionFilesResponse } from '../types'
+import type { VersionFileMeta, VersionFilesResponse } from '../../../shared/api'
 
 // Direction is current → selected Version (what would happen on restore).
 // added = only in the selected Version, removed = only in the current one

@@ -1,11 +1,11 @@
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
+import type { SiteMeta, VersionMeta } from '../shared/api'
 import { faviconHref, faviconHrefFor, faviconLocalHref } from '../shared/favicon'
 import { MAX_PAGE_SIZE } from '../shared/files'
 import { IFRAME_SANDBOX, RAW_SANDBOX_CSP } from '../shared/security'
 import { accentHex, dropTokensCss, themeCss } from '../shared/theme'
 import { createViewToken, SHARE_TTL_SECONDS } from '../src/lib/view-token'
-import type { SiteMeta, VersionMeta } from '../src/types'
 import { upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }

@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
+import type { SiteMeta } from '../shared/api'
 import { MAX_FILE_SIZE, MAX_FILES } from '../shared/files'
-import type { SiteMeta } from '../src/types'
 import { patchTree, upload } from './helpers'
 
 const CSRF = { 'X-Drop-Request': '1' }

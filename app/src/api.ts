@@ -1,14 +1,14 @@
-import { encodePath } from '../../shared/files'
 import type {
   FolderListResponse,
   FolderMeta,
-  FolderSelection,
   SiteFilesResponse,
   SiteListResponse,
   SiteMeta,
   VersionFilesResponse,
   VersionListResponse,
-} from './types'
+} from '../../shared/api'
+import { encodePath } from '../../shared/files'
+import type { FolderSelection } from './types'
 
 // X-Drop-Request is the custom header required by the /api CSRF defense
 const headers = { 'X-Drop-Request': '1' }

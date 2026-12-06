@@ -1,10 +1,10 @@
 import { env, SELF } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import type { SiteFilesResponse, SiteMeta } from '../shared/api'
 import { MAX_FILES } from '../shared/files'
 import { type SiteRow, sites } from '../src/db/schema'
 import { commitVersion, StaleBaseError } from '../src/lib/versions'
-import type { SiteFilesResponse, SiteMeta } from '../src/types'
 import { testBackend } from './helpers'
 
 // Changes to the current tree, PATCH /api/sites/:id/tree (ADR-004)

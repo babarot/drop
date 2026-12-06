@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { archiveName, archivePaths, buildArchive, sanitizeFilename } from '../app/src/lib/download'
 import { ingest } from '../app/src/lib/ingest'
-import type { VersionFileMeta } from '../app/src/types'
+import type { VersionFileMeta } from '../shared/api'
 
 const file = (path: string, extra: Partial<VersionFileMeta> = {}): VersionFileMeta => ({
   path,

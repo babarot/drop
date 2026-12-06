@@ -1,8 +1,8 @@
 import { diffLines } from 'diff'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import type { VersionFilesResponse } from '../../../shared/api'
 import { fetchVersionFile, fetchVersionFiles } from '../api'
 import { canLineDiff, compareTrees, type FileChange, isTextType } from '../lib/tree-diff'
-import type { VersionFilesResponse } from '../types'
 
 // Collapse unchanged parts of the diff, keeping only the surrounding context
 const CONTEXT_LINES = 3

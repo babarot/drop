@@ -1,6 +1,6 @@
 import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { VersionFilesResponse, VersionMeta } from '../src/types'
+import type { VersionFilesResponse, VersionMeta } from '../shared/api'
 
 // A Version's file list and the original bytes of one file (ADR-004)
 

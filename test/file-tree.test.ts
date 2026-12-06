@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ancestorsOf, buildFileTree, type TreeDir } from '../app/src/lib/file-tree'
-import type { VersionFileMeta } from '../app/src/types'
+import type { VersionFileMeta } from '../shared/api'
 
 const file = (path: string, extra: Partial<VersionFileMeta> = {}): VersionFileMeta => ({
   path,

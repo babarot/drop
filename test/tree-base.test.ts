@@ -1,6 +1,6 @@
 import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { SiteMeta } from '../src/types'
+import type { SiteMeta } from '../shared/api'
 import { CSRF, JSON_HEADERS, patchTree, sha256Hex } from './helpers'
 
 // Server behavior clients rely on when they edit a Site: base in PUT /tree (ADR-011), and the

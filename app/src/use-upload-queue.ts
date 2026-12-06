@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
+import type { SiteMeta } from '../../shared/api'
 import type { SiteDraft } from './lib/ingest'
-import type { SiteMeta, UploadItem } from './types'
+import type { UploadItem } from './types'
 
 // Queue entry for a validation error (retryable: false, since a retry cannot fix it)
 export const invalidItem = (

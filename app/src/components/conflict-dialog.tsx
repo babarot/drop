@@ -1,7 +1,7 @@
 import { Folder } from 'lucide-react'
 import { useEffect } from 'react'
+import type { SiteMeta } from '../../../shared/api'
 import { useScrollLock } from '../scroll-lock'
-import type { SiteMeta } from '../types'
 
 interface Props {
   // The matched name (sourceName)

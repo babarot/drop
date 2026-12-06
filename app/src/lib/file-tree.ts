@@ -1,6 +1,6 @@
 // The shape shown in the file tree dialog (nested by Directory). Does not depend on React
 
-import type { VersionFileMeta } from '../types'
+import type { VersionFileMeta } from '../../../shared/api'
 
 export interface TreeFile {
   path: string

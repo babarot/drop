@@ -1,11 +1,11 @@
 import { EllipsisVertical } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { SiteMeta } from '../../../shared/api'
 import { IFRAME_SANDBOX } from '../../../shared/security'
 import { type SiteMenuItem, siteMenuItems } from '../../../shared/site-menu'
 import { fetchPreviewUrl } from '../api'
 import { useScrollLock } from '../scroll-lock'
 import { currentMode } from '../theme'
-import type { SiteMeta } from '../types'
 
 interface Props {
   site: SiteMeta

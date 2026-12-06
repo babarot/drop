@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { SiteMeta, VersionMeta } from '../../../shared/api'
 import { encodePath } from '../../../shared/files'
 import { IFRAME_SANDBOX } from '../../../shared/security'
 import { fetchHistoryBase, listVersions } from '../api'
 import { useScrollLock } from '../scroll-lock'
 import { currentMode } from '../theme'
-import type { SiteMeta, VersionMeta } from '../types'
 import { type DiffCache, TreeDiffView } from './tree-diff-view'
 
 // Minimum layout width of the preview. Matches the breakpoint (640px) of drop-defaults and the

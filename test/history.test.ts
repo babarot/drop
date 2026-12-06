@@ -1,8 +1,8 @@
 import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
+import type { VersionMeta } from '../shared/api'
 import { RAW_SANDBOX_CSP } from '../shared/security'
 import { createViewToken, createViewTokenUntil, SHARE_TTL_SECONDS } from '../src/lib/view-token'
-import type { VersionMeta } from '../src/types'
 
 // The fixed history preview route /p/:id/h/:token/:version/*path (ADR-004)
 

@@ -2,6 +2,7 @@
 // Compute hashes, send only the Objects the server lacks, then Commit the tree. No session state is
 // kept, so a failure midway can simply be retried from the start (Objects already put are reused)
 
+import type { SiteMeta } from '../../../shared/api'
 import {
   contentTypeOf,
   isPageType,
@@ -12,7 +13,6 @@ import {
   normalizePath,
 } from '../../../shared/files'
 import { commitTree, fetchMissingObjects, patchTree, putObject, type TreeFileRef } from '../api'
-import type { SiteMeta } from '../types'
 
 export interface IncomingFile {
   path: string

@@ -1,4 +1,4 @@
-import type { SiteMeta } from '../types'
+import type { SiteMeta } from '../../../shared/api'
 import { type SelectHow, SiteCard } from './site-card'
 
 interface Props {

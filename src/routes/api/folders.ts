@@ -2,10 +2,11 @@
 
 import { asc, count, eq, max } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { FolderCreate, FolderPatch } from '../../../shared/api'
 import type { DropEnv } from '../../backend/types'
 import { type FolderRow, folders, sites } from '../../db/schema'
 import { isUniqueViolation } from '../../lib/db-errors'
-import { toFolderMeta } from './helpers'
+import { readBody, toFolderMeta } from './helpers'
 
 export const folderRoutes = new Hono<DropEnv>()
 
@@ -29,9 +30,9 @@ folderRoutes.get('/folders', async (c) => {
 })
 
 folderRoutes.post('/folders', async (c) => {
-  const body = await c.req.json<{ name?: unknown }>().catch(() => null)
-  const name = typeof body?.name === 'string' ? body.name.trim() : ''
-  if (name === '') return c.json({ error: 'name is required' }, 400)
+  const body = await readBody(c, FolderCreate, { optional: true })
+  if ('error' in body) return c.json({ error: body.error }, 400)
+  const { name } = body.data
 
   const db = c.var.backend.db.orm
   // Append at the end (max+1). Reordering is done with position in PATCH
@@ -54,21 +55,13 @@ folderRoutes.post('/folders', async (c) => {
 })
 
 folderRoutes.patch('/folders/:id', async (c) => {
-  const body = await c.req.json<{ name?: unknown; position?: unknown }>().catch(() => null)
-  if (!body) return c.json({ error: 'invalid body' }, 400)
+  const parsed = await readBody(c, FolderPatch)
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+  const body = parsed.data
 
   const patch: Partial<typeof folders.$inferInsert> = {}
-  if (body.name !== undefined) {
-    const name = typeof body.name === 'string' ? body.name.trim() : ''
-    if (name === '') return c.json({ error: 'invalid name' }, 400)
-    patch.name = name
-  }
-  if (body.position !== undefined) {
-    if (typeof body.position !== 'number' || !Number.isInteger(body.position)) {
-      return c.json({ error: 'invalid position' }, 400)
-    }
-    patch.position = body.position
-  }
+  if (body.name !== undefined) patch.name = body.name
+  if (body.position !== undefined) patch.position = body.position
   if (Object.keys(patch).length === 0) {
     return c.json({ error: 'nothing to update' }, 400)
   }

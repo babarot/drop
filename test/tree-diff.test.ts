@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { canLineDiff, compareTrees, MAX_DIFF_SIZE } from '../app/src/lib/tree-diff'
-import type { VersionFileMeta, VersionFilesResponse } from '../app/src/types'
+import type { VersionFileMeta, VersionFilesResponse } from '../shared/api'
 
 // The objectKey stands for the content: the same key means the same sha256
 const file = (

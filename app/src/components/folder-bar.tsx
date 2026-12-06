@@ -3,7 +3,8 @@ import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dn
 import { CSS } from '@dnd-kit/utilities'
 import { EllipsisVertical, Folder, Inbox, Layers, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FolderMeta, FolderSelection } from '../types'
+import type { FolderMeta } from '../../../shared/api'
+import type { FolderSelection } from '../types'
 
 interface Props {
   folders: FolderMeta[]

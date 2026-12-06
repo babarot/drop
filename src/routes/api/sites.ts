@@ -2,6 +2,7 @@
 
 import { and, count, desc, eq, isNull, like, max, or } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { SitePatch } from '../../../shared/api'
 import { type DropEnv, readBlob } from '../../backend/types'
 import { folders, type SiteRow, sites, versionFiles, versions } from '../../db/schema'
 import { ENTRY_PATH } from '../../lib/delivery'
@@ -12,7 +13,7 @@ import {
   SourceNameTakenError,
   siteHasHistory,
 } from '../../lib/versions'
-import { parseHtmlUpload, putEntry, resolveFolder, toMeta } from './helpers'
+import { parseHtmlUpload, putEntry, readBody, resolveFolder, toMeta } from './helpers'
 
 export const siteRoutes = new Hono<DropEnv>()
 
@@ -129,24 +130,19 @@ siteRoutes.get('/sites/:id/download', async (c) => {
 // Manual title updates are not accepted (title always comes from the content. If manual renaming
 // is ever needed, design it as a separate field that overrides the derived title)
 siteRoutes.patch('/sites/:id', async (c) => {
-  const body = await c.req.json<{ published?: unknown; folderId?: unknown }>().catch(() => null)
-  if (!body) return c.json({ error: 'invalid body' }, 400)
+  const parsed = await readBody(c, SitePatch)
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+  const body = parsed.data
 
   const db = c.var.backend.db.orm
   const patch: Partial<typeof sites.$inferInsert> = {}
   if (body.published !== undefined) {
-    if (typeof body.published !== 'boolean') {
-      return c.json({ error: 'invalid published' }, 400)
-    }
     patch.published = body.published ? 1 : 0
     // Only a change to published advances updatedAt. Moving to a folder is organizing, not a
     // content update, so it does not (a card's date changing would be confusing)
     patch.updatedAt = new Date().toISOString()
   }
   if (body.folderId !== undefined) {
-    if (body.folderId !== null && typeof body.folderId !== 'string') {
-      return c.json({ error: 'invalid folderId' }, 400)
-    }
     if (typeof body.folderId === 'string') {
       const [folder] = await db.select().from(folders).where(eq(folders.id, body.folderId))
       if (!folder) return c.json({ error: 'folder not found' }, 400)

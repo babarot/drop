@@ -1,6 +1,6 @@
 import { useDroppable } from '@dnd-kit/core'
 import { Folder, Inbox } from 'lucide-react'
-import type { FolderMeta } from '../types'
+import type { FolderMeta } from '../../../shared/api'
 
 // Fixed drop-target dock shown at the bottom of the screen only while a site card is dragged.
 // The folder bar scrolls off screen, so this provides targets with the shortest drag distance

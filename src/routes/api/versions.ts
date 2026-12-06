@@ -2,13 +2,14 @@
 
 import { and, count, desc, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import type { VersionMeta } from '../../../shared/api'
+import { RestoreRequest } from '../../../shared/api'
 import { type DropEnv, readBlob } from '../../backend/types'
 import { sites, type VersionRow, versionFiles, versions } from '../../db/schema'
 import { decodeFilePath } from '../../lib/delivery'
 import { findFile, listFiles } from '../../lib/files'
 import { commitVersion, RestoreSourceGoneError } from '../../lib/versions'
-import type { VersionMeta } from '../../types'
-import { parseVersion, toFileMetas, toMeta, toNewFile } from './helpers'
+import { parseVersion, readBody, toFileMetas, toMeta, toNewFile } from './helpers'
 
 export const versionRoutes = new Hono<DropEnv>()
 
@@ -96,11 +97,9 @@ versionRoutes.post('/sites/:id/restore', async (c) => {
   if (!row) return c.json({ error: 'not found' }, 404)
 
   // Without a body, "the one before the latest" (the toast's undo)
-  const body = await c.req.json<{ version?: unknown }>().catch(() => null)
-  const requested = body?.version
-  if (requested !== undefined && (typeof requested !== 'number' || !Number.isInteger(requested))) {
-    return c.json({ error: 'invalid version' }, 400)
-  }
+  const body = await readBody(c, RestoreRequest, { optional: true })
+  if ('error' in body) return c.json({ error: body.error }, 400)
+  const requested = body.data.version
 
   const [latest, previous] = await db
     .select()

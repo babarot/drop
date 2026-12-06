@@ -1,6 +1,9 @@
 // Shapes and parsing shared by the admin API's route modules
 
 import { eq, max } from 'drizzle-orm'
+import type { z } from 'zod'
+import type { FolderMeta, SiteMeta, VersionFileMeta } from '../../../shared/api'
+import { issueMessage } from '../../../shared/api'
 import { MAX_PAGE_SIZE } from '../../../shared/files'
 import type { Backend, DropContext } from '../../backend/types'
 import { type FolderRow, folders, type SiteRow, versions } from '../../db/schema'
@@ -8,7 +11,6 @@ import { objectKeyOf, putObject, sha256Hex } from '../../lib/tree'
 import { extractHtmlTitle, type NewFile } from '../../lib/versions'
 import { createViewTokenUntil } from '../../lib/view-token'
 import { apiSessionExpiry } from '../../middleware/admin'
-import type { FolderMeta, SiteMeta, VersionFileMeta } from '../../types'
 
 export function toMeta(row: SiteRow, hasHistory: boolean, version?: number): SiteMeta {
   return {
@@ -147,3 +149,18 @@ export async function filesBaseFor(c: DropContext, row: SiteRow): Promise<string
 // The shape of a version number (an integer of 1 or more). Anything else is a 400
 export const parseVersion = (raw: string): number | null =>
   /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : null
+
+// Read a JSON body with a schema (shared/api.ts). A body that is not JSON is read as missing:
+// "invalid body", or the empty object when the route takes an optional body
+export async function readBody<T extends z.ZodType>(
+  c: DropContext,
+  schema: T,
+  opts: { optional?: boolean } = {},
+): Promise<{ data: z.output<T> } | { error: string }> {
+  const raw = await c.req.json<unknown>().catch(() => undefined)
+  if (raw === undefined || raw === null) {
+    if (!opts.optional) return { error: 'invalid body' }
+  }
+  const parsed = schema.safeParse(raw ?? {})
+  return parsed.success ? { data: parsed.data } : { error: issueMessage(parsed.error) }
+}

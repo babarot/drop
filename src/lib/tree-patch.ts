@@ -2,6 +2,7 @@
 // Instead of sending the whole tree again, the client sends only the Paths to add, replace or
 // delete, and the Entry. The server carries over the rows of the base version it does not touch
 
+import type { TreePatch as TreePatchRequest } from '../../shared/api'
 import {
   contentTypeOf,
   isPageType,
@@ -11,7 +12,7 @@ import {
   MAX_TOTAL_SIZE,
   normalizePath,
 } from '../../shared/files'
-import { objectKeyOf, SHA256_RE } from './tree'
+import { objectKeyOf } from './tree'
 import { type NewFile, totalSize } from './versions'
 
 export interface TreePatch {
@@ -21,44 +22,32 @@ export interface TreePatch {
   entry?: string
 }
 
-const pathOf = (raw: unknown): { path: string } | { error: string } => {
-  if (typeof raw !== 'string') return { error: 'path must be a string' }
+const pathOf = (raw: string): { path: string } | { error: string } => {
   const r = normalizePath(raw)
   return 'error' in r ? { error: `${raw}: ${r.error}` } : r
 }
 
-// Shape validation only. Checking against the tree (whether the Paths to delete exist, limits) is
-// done by applyPatch
-export function parsePatch(raw: unknown): TreePatch | { error: string } {
-  if (typeof raw !== 'object' || raw === null) return { error: 'invalid body' }
-  const body = raw as Record<string, unknown>
-  if (typeof body.base !== 'number' || !Number.isSafeInteger(body.base) || body.base < 1) {
-    return { error: 'base must be a version number' }
-  }
-  const putRaw = body.put ?? []
-  const deleteRaw = body.delete ?? []
-  if (!Array.isArray(putRaw) || !Array.isArray(deleteRaw)) {
-    return { error: 'put and delete must be arrays' }
-  }
+// Normalizes the Paths and checks the request on its own (duplicates, sizes). The shape was checked
+// by the TreePatch schema (shared/api.ts). Checking against the tree (whether the Paths to delete
+// exist, limits) is done by applyPatch
+export function parsePatch(
+  body: Required<Omit<TreePatchRequest, 'entry'>> & {
+    entry?: string
+  },
+): TreePatch | { error: string } {
+  const putRaw = body.put
+  const deleteRaw = body.delete
   if (putRaw.length > MAX_FILES || deleteRaw.length > MAX_FILES) {
     return { error: `too many files (max ${MAX_FILES})` }
   }
 
   const seen = new Set<string>()
   const put: TreePatch['put'] = []
-  for (const item of putRaw) {
-    if (typeof item !== 'object' || item === null) return { error: 'invalid put entry' }
-    const { path: rawPath, sha256, size } = item as Record<string, unknown>
+  for (const { path: rawPath, sha256, size } of putRaw) {
     const p = pathOf(rawPath)
     if ('error' in p) return p
     if (seen.has(p.path)) return { error: `duplicate path: ${p.path}` }
     seen.add(p.path)
-    if (typeof sha256 !== 'string' || !SHA256_RE.test(sha256)) {
-      return { error: `${p.path}: invalid sha256` }
-    }
-    if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
-      return { error: `${p.path}: invalid size` }
-    }
     const limit = isPageType(contentTypeOf(p.path)) ? MAX_PAGE_SIZE : MAX_FILE_SIZE
     if (size > limit) return { error: `${p.path}: too large (max ${limit / 1024 / 1024}MB)` }
     put.push({ path: p.path, sha256, size })

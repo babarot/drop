@@ -3,9 +3,9 @@
 
 import { env, SELF } from 'cloudflare:test'
 import { expect } from 'vitest'
+import type { SiteFilesResponse, SiteMeta } from '../shared/api'
 import type { Backend } from '../src/backend/types'
 import { type Env, workersBackend } from '../src/backend/workers'
-import type { SiteFilesResponse, SiteMeta } from '../src/types'
 
 export const CSRF = { 'X-Drop-Request': '1' }
 export const JSON_HEADERS = { ...CSRF, 'Content-Type': 'application/json' }

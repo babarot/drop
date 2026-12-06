@@ -1,6 +1,6 @@
 import { env, SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
-import type { SiteMeta } from '../src/types'
+import type { SiteMeta } from '../shared/api'
 import { addFile, CSRF, patchTree, previewToken, publish, upload } from './helpers'
 
 // Delivery of Assets (Files other than HTML). Files are added with PATCH /tree (test/helpers.ts)

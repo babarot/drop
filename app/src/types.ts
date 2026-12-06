@@ -1,4 +1,7 @@
+import type { SiteMeta } from '../../shared/api'
 import type { SiteDraft } from './lib/ingest'
+
+// The admin app's own types. The API's types are in shared/api.ts
 
 // An upload queue entry (UI only). A successful entry is removed from the queue right away
 // and shown through the list and a toast, so there is no done state
@@ -21,74 +24,5 @@ export interface UploadItem {
   target?: SiteMeta
 }
 
-export interface SiteMeta {
-  id: string
-  title: string
-  sourceName: string
-  size: number
-  published: boolean
-  createdAt: string
-  updatedAt: string
-  // Whether there is a past Version to go back to
-  hasHistory: boolean
-  // Owning Folder (null = unfiled)
-  folderId: string | null
-}
-
-// Same shape as FolderMeta in the server's src/types.ts
-export interface FolderMeta {
-  id: string
-  name: string
-  position: number
-  siteCount: number
-}
-
-export interface FolderListResponse {
-  folders: FolderMeta[]
-  unfiledCount: number
-}
-
 // Folder bar selection (null = all)
 export type FolderSelection = string | 'unfiled' | null
-
-export interface VersionMeta {
-  version: number
-  title: string
-  size: number
-  createdAt: string
-  current: boolean
-  // That Version's Entry. Used for the history preview URL
-  entryPath: string
-  // Number of File rows in that Version
-  fileCount: number
-}
-
-export interface VersionListResponse {
-  versions: VersionMeta[]
-}
-
-// One file of a Version (GET /api/sites/:id/versions/:v/files)
-export interface VersionFileMeta {
-  path: string
-  // The same key means the same content. Used for comparison
-  objectKey: string
-  sha256: string
-  size: number
-  contentType: string
-}
-
-export interface VersionFilesResponse {
-  entry: string
-  files: VersionFileMeta[]
-}
-
-// The current Version's tree (GET /api/sites/:id/files). version is passed as the base of PATCH
-// /tree
-export interface SiteFilesResponse extends VersionFilesResponse {
-  version: number
-}
-
-export interface SiteListResponse {
-  sites: SiteMeta[]
-  total: number
-}

@@ -1,7 +1,7 @@
 import { Folder, Inbox } from 'lucide-react'
 import { useEffect } from 'react'
+import type { FolderMeta, SiteMeta } from '../../../shared/api'
 import { useScrollLock } from '../scroll-lock'
-import type { FolderMeta, SiteMeta } from '../types'
 
 // Destination picker opened from "move to folder…" in the card menu, or from move to… in the
 // selection bar for the whole Selection.

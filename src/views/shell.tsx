@@ -1,9 +1,9 @@
 import { html, raw } from 'hono/html'
+import type { SiteMeta } from '../../shared/api'
 import { MAX_PAGE_SIZE } from '../../shared/files'
 import { IFRAME_SANDBOX } from '../../shared/security'
 import { type SiteMenuItem, siteMenuItems, siteMenuPillCss } from '../../shared/site-menu'
 import { themeCss, themeInitScript } from '../../shared/theme'
-import type { SiteMeta } from '../types'
 
 // The shell (SSR for public sites). Theme tokens come from shared/theme.ts (light and dark,
 // following the OS + an explicit setting in localStorage shared with the admin UI).

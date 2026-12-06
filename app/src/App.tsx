@@ -14,6 +14,7 @@ import {
 import { arrayMove } from '@dnd-kit/sortable'
 import { Bubbles, Folder } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { FolderMeta, SiteMeta, VersionMeta } from '../../shared/api'
 import { MAX_PAGE_SIZE } from '../../shared/files'
 import {
   createFolder,
@@ -52,7 +53,7 @@ import { copyWhenReady } from './lib/clipboard'
 import { siteDownload } from './lib/download'
 import { type DropPayload, htmlDraft, ingest, type SiteDraft, withEntry } from './lib/ingest'
 import { sendTree } from './lib/upload'
-import type { FolderMeta, FolderSelection, SiteMeta, VersionMeta } from './types'
+import type { FolderSelection } from './types'
 import { useMarquee } from './use-marquee'
 import { invalidItem, useUploadQueue } from './use-upload-queue'
 

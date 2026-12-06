@@ -3,8 +3,8 @@
 // bound by the request's CPU time and memory. The 200MB limit is accepted as fitting in tab memory)
 
 import { zipSync } from 'fflate'
+import type { VersionFileMeta } from '../../../shared/api'
 import { downloadSite, fetchSiteFiles, fetchVersionFileBytes } from '../api'
-import type { VersionFileMeta } from '../types'
 
 // How many to fetch at once (same idea as sending in upload.ts)
 const CONCURRENCY = 4

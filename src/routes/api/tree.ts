@@ -2,6 +2,7 @@
 
 import { and, desc, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { MissingObjectsRequest, TreePatch, TreePut } from '../../../shared/api'
 import { MAX_FILE_SIZE } from '../../../shared/files'
 import { type DropEnv, readBlob } from '../../backend/types'
 import { type SiteRow, sites, versions } from '../../db/schema'
@@ -30,6 +31,7 @@ import {
   latestVersion,
   parseHtmlUpload,
   putEntry,
+  readBody,
   resolveFolder,
   toFileMetas,
   toMeta,
@@ -44,13 +46,10 @@ export const treeRoutes = new Hono<DropEnv>()
 treeRoutes.post('/sites/:id/objects/missing', async (c) => {
   const id = c.req.param('id')
   if (!SITE_ID_RE.test(id)) return c.json({ error: 'invalid site id' }, 400)
-  const body = await c.req.json<{ sha256?: unknown }>().catch(() => null)
-  const hashes = body?.sha256
-  if (!Array.isArray(hashes) || !hashes.every((h) => typeof h === 'string' && SHA256_RE.test(h))) {
-    return c.json({ error: 'sha256 must be an array of lowercase hex SHA-256' }, 400)
-  }
+  const body = await readBody(c, MissingObjectsRequest)
+  if ('error' in body) return c.json({ error: body.error }, 400)
   const have = await listObjects(c.var.backend, id)
-  return c.json({ missing: [...new Set(hashes as string[])].filter((h) => !have.has(h)) })
+  return c.json({ missing: [...new Set(body.data.sha256)].filter((h) => !have.has(h)) })
 })
 
 // Sending an object. The content is the raw body, and R2 verifies the hash before writing
@@ -91,17 +90,10 @@ treeRoutes.put('/sites/:id/objects/:sha256', async (c) => {
 treeRoutes.put('/sites/:id/tree', async (c) => {
   const id = c.req.param('id')
   if (!SITE_ID_RE.test(id)) return c.json({ error: 'invalid site id' }, 400)
-  const body = await c.req
-    .json<{ entry?: unknown; files?: unknown; create?: unknown; base?: unknown }>()
-    .catch(() => null)
-  if (!body) return c.json({ error: 'invalid body' }, 400)
+  const parsed = await readBody(c, TreePut)
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+  const body = parsed.data
   const base = body.base
-  if (base !== undefined) {
-    if (typeof base !== 'number' || !Number.isSafeInteger(base) || base < 1) {
-      return c.json({ error: 'invalid base' }, 400)
-    }
-    if (body.create !== undefined) return c.json({ error: 'base is not allowed with create' }, 400)
-  }
 
   const tree = parseTree(body.entry, body.files)
   if ('error' in tree) return c.json({ error: tree.error }, 400)
@@ -109,12 +101,9 @@ treeRoutes.put('/sites/:id/tree', async (c) => {
   let create: { sourceName: string; folderId: string | null } | null = null
   let row: SiteRow | undefined
   if (body.create !== undefined) {
-    const raw = body.create as { sourceName?: unknown; folderId?: unknown } | null
-    const sourceName = typeof raw?.sourceName === 'string' ? raw.sourceName.trim() : ''
-    if (sourceName === '') return c.json({ error: 'create.sourceName is required' }, 400)
-    const folderId = await resolveFolder(c.var.backend, raw?.folderId)
+    const folderId = await resolveFolder(c.var.backend, body.create.folderId)
     if (folderId === undefined) return c.json({ error: 'folder not found' }, 400)
-    create = { sourceName, folderId }
+    create = { sourceName: body.create.sourceName, folderId }
   } else {
     const db = c.var.backend.db.orm
     ;[row] = await db.select().from(sites).where(eq(sites.id, id))
@@ -199,7 +188,9 @@ treeRoutes.patch('/sites/:id/tree', async (c) => {
   const [row] = await db.select().from(sites).where(eq(sites.id, id))
   if (!row) return c.json({ error: 'not found' }, 404)
 
-  const patch = parsePatch(await c.req.json().catch(() => null))
+  const body = await readBody(c, TreePatch)
+  if ('error' in body) return c.json({ error: body.error }, 400)
+  const patch = parsePatch(body.data)
   if ('error' in patch) return c.json({ error: patch.error }, 400)
 
   const [base] = await db

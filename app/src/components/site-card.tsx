@@ -1,8 +1,8 @@
 import { useDraggable } from '@dnd-kit/core'
 import { Check, ChevronDown, EllipsisVertical, Folder } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { SiteMeta } from '../../../shared/api'
 import { type SiteMenuItem, siteMenuItems } from '../../../shared/site-menu'
-import type { SiteMeta } from '../types'
 import { SiteThumb } from './site-thumb'
 
 // open is a standalone button in .actions and copy url / copy share link are in the split button in

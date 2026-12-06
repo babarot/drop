@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import type { SiteMeta } from '../../../shared/api'
 import { IFRAME_SANDBOX } from '../../../shared/security'
 import { fetchPreviewUrl } from '../api'
 import { currentMode } from '../theme'
-import type { SiteMeta } from '../types'
 
 // Layout width the thumbnail renders the Page at before scaling it down to the card, so the card
 // shows the desktop layout rather than the Page's mobile styles

@@ -8,13 +8,13 @@ import {
   useRef,
   useState,
 } from 'react'
+import type { SiteFilesResponse, SiteMeta } from '../../../shared/api'
 import { encodePath } from '../../../shared/files'
 import { fetchFilesBase, fetchSiteFiles } from '../api'
 import { ancestorsOf, buildFileTree, type TreeDir, type TreeFile } from '../lib/file-tree'
 import { isJunk } from '../lib/ingest'
 import { type IncomingFile, sendPatch } from '../lib/upload'
 import { useScrollLock } from '../scroll-lock'
-import type { SiteFilesResponse, SiteMeta } from '../types'
 import { readPayload } from './dropzone'
 
 interface Props {
