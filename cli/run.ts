@@ -42,10 +42,14 @@ const USAGE = `usage: drop <command> [flags]
 
   folder list | folder create <name> | folder rename <folder> <name> | folder delete <folder>
 
-  serve [--port N]                 run drop without Cloudflare (127.0.0.1 only; default ${LOCAL_PORT})
   version                          print the version of this binary
 
-  <site> is a Site's id or its source name. Every site and folder command takes --url U and --json.`
+  <site> is a Site's id or its source name. Every site and folder command takes --url U and --json.
+
+Running drop on this machine (to try it without Cloudflare, or to develop it):
+
+  serve [--port N]                 run a local drop on 127.0.0.1 (default ${LOCAL_PORT}); the CLI here
+                                   uses it without auth login`
 
 const isLocal = (url: string) => {
   const u = new URL(url)

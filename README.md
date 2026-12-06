@@ -4,24 +4,24 @@ A home for the HTML pages you and your AI tools make. Each site is a file tree
 with versions: drop shows it in the browser, sandboxed, with history and diffs,
 and keeps it private until you publish or share it.
 
-- On your machine, `drop serve` runs drop with SQLite and a folder for files.
-  No account is needed.
-- On Cloudflare, Workers, D1 and R2 run the same code, so sites can be opened,
-  published or shared on the web.
-
-Sites are put on drop through its admin API. The admin app (`/sites`) is one
-client of it: drop files, a directory or a zip into the browser to create a
-site or a new version of one. The CLI is another: `drop site create` and
-`drop site edit` send a file or a directory, so an AI tool can publish what it
-made from the terminal.
+drop runs on Cloudflare (Workers, D1 and R2), so sites can be opened,
+published or shared on the web. Sites are put on it through its admin API. The
+admin app (`/sites`) is one client of it: drop files, a directory or a zip into
+the browser to create a site or a new version of one. The `drop` CLI is
+another: log in once, then create, download and edit sites from the terminal,
+so an AI tool can publish what it made.
 
 ## Quick start
 
 ```sh
-drop serve        # prints a one-time login URL for the admin app
+drop auth login --url https://drop.example.com   # approve this CLI in the browser
+drop site create ./my-page                       # prints the site's URL
+drop site download my-page ./work                # edit the files in ./work, then
+drop site edit ./work
 ```
 
-Open the printed URL to log in, then drop HTML files into the page.
+To try drop without Cloudflare, `drop serve` runs the same drop on your
+machine; see [Running drop on your machine](#running-drop-on-your-machine).
 
 ## Running your own instance on Cloudflare
 
@@ -88,7 +88,6 @@ binary with `pnpm build:cli` (written to `dist/drop`).
 | `drop site move <site> <folder>` | Put a site in a folder (`unfiled` to take it out). |
 | `drop site publish <site>`, `unpublish`, `share` | Make a site public or private, or issue a share link. |
 | `drop folder list`, `create`, `rename`, `delete` | Manage folders. |
-| `drop serve [--port N]` | Run drop locally on `127.0.0.1` (default port 8789). |
 | `drop version` | Print the version of the binary. |
 
 `<site>` is a site's id or its source name. Every site and folder command
@@ -107,6 +106,18 @@ Each CLI login is a separate token you can revoke in the admin app (the menu,
 then client tokens). `drop serve` also gives the CLI on the same machine a
 token of its own, so no login is needed there. Credentials are kept in
 `$XDG_CONFIG_HOME/drop/credentials.json`, readable only by you.
+
+## Running drop on your machine
+
+`drop serve [--port N]` runs the same drop on `127.0.0.1` (default port 8789),
+with SQLite and a folder for files instead of D1 and R2, and no account. It is
+for trying drop before setting up Cloudflare, for checking a change while
+developing it (`mise run preview`), or for using drop on one machine only. It
+is not part of using a hosted drop.
+
+It prints a one-time URL that logs the browser in to its admin app. The CLI on
+the same machine talks to it without `drop auth login`, with a token
+`drop serve` keeps for it.
 
 `drop serve` keeps its SQLite database, stored files and secrets in
 `$XDG_DATA_HOME/drop/` (`~/.local/share/drop/`); set `DROP_DATA_DIR` to use
