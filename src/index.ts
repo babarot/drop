@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { app } from './app'
 import type { DropEnv } from './backend/types'
 import { type Env, workersBackend } from './backend/workers'
+import { runPageText } from './lib/page-text'
 import { handleMcpHost } from './mcp'
 
 const worker = new Hono<{ Bindings: Env } & DropEnv>()
@@ -30,5 +31,9 @@ export default {
     if (env.MCP_HOST && url.hostname === env.MCP_HOST) return handleMcpHost(req, env, ctx)
     if (isAppPath(url.pathname)) return worker.fetch(req, env, ctx)
     return env.ASSETS.fetch(req)
+  },
+  // Every minute: build the page text index a little further (ADR-026)
+  async scheduled(_event, env, ctx) {
+    await runPageText(workersBackend(env, ctx))
   },
 } satisfies ExportedHandler<Env>

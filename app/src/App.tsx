@@ -1,7 +1,7 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core'
 import { Bubbles } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { FolderMeta, SiteMeta } from '../../shared/api'
+import type { FolderMeta, ListedSite, SiteMeta } from '../../shared/api'
 import { getSite, listFolders, listSites } from './api'
 import { BrandMenu } from './components/brand-menu'
 import { ConflictDialog } from './components/conflict-dialog'
@@ -30,7 +30,7 @@ import { useSiteUploads } from './use-site-uploads'
 // The admin app's one screen. The state shown (the lists, the dialogs open, the toast) is here; what
 // each part does is in the use-* hooks next to it
 export function App() {
-  const [sites, setSites] = useState<SiteMeta[]>([])
+  const [sites, setSites] = useState<ListedSite[]>([])
   const [total, setTotal] = useState(0)
   // Not true until the first fetch finishes. Without telling "not fetched yet" from "really zero",
   // 0 sites / No sites yet flashes right after a reload
@@ -236,7 +236,7 @@ export function App() {
           <div className="search">
             <input
               type="search"
-              placeholder="search title..."
+              placeholder="search titles and text..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

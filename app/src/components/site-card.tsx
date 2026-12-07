@@ -1,7 +1,7 @@
 import { useDraggable } from '@dnd-kit/core'
 import { Check, ChevronDown, EllipsisVertical, Folder } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { SiteMeta } from '../../../shared/api'
+import type { ListedSite, SiteMeta } from '../../../shared/api'
 import { type SiteMenuItem, siteMenuItems } from '../../../shared/site-menu'
 import { SiteThumb } from './site-thumb'
 
@@ -18,7 +18,8 @@ const COPY_KEYS = ['copy-url', 'share-link'] as const
 export type SelectHow = 'toggle' | 'range'
 
 interface Props {
-  site: SiteMeta
+  // A Site found by its pages' text carries where it matched
+  site: ListedSite
   // In the Selection
   selected: boolean
   // Any Site is selected. While selecting, a plain click on the card toggles it and only the title
@@ -328,6 +329,11 @@ export function SiteCard({
         <span>{formatSize(site.size)}</span>
         <span>{formatDate(site.updatedAt)}</span>
       </div>
+      {site.match && (
+        <p className="match" title={site.match.path}>
+          <span className="match-path">{site.match.path}</span> {site.match.snippet}
+        </p>
+      )}
       {folderName && (
         <span className="folder-tag">
           <Folder size={11} />

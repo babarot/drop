@@ -1,8 +1,8 @@
-import type { SiteMeta } from '../../../shared/api'
+import type { ListedSite, SiteMeta } from '../../../shared/api'
 import { type SelectHow, SiteCard } from './site-card'
 
 interface Props {
-  sites: SiteMeta[]
+  sites: ListedSite[]
   // First fetch in progress. Show a skeleton, distinct from the empty state (No sites yet)
   loading?: boolean
   // Lookup for showing each card's Folder name in the all-sites view (not shown if undefined)

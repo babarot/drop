@@ -18,6 +18,11 @@ export const sites = sqliteTable('sites', {
   // The Path of the Page shown first (ADR-004). A copy of the current version's
   // versions.entry_path, always updated together in the commit batch
   entryPath: text('entry_path').notNull().default('index.html'),
+  // The current version: a copy of max(versions.version), written in the commit batch like
+  // entryPath, so that the page text index and search need not scan versions
+  version: integer('version').notNull().default(1),
+  // The version whose pages are listed in page_text_jobs (src/lib/page-text.ts)
+  textQueued: integer('text_queued'),
 })
 
 // Folders (a site belongs to at most one folder). position is the manual order on the bar
@@ -98,3 +103,32 @@ export const mcpClients = sqliteTable('mcp_clients', {
 })
 
 export type TransferTicketRow = typeof transferTickets.$inferSelect
+
+// The text of the current version's HTML pages, for search (ADR-026). An FTS5 virtual table made
+// by migrations/0005_page_text.sql; declared here only to query it
+export const pageText = sqliteTable('page_text', {
+  siteId: text('site_id').notNull(),
+  version: integer('version').notNull(),
+  path: text('path').notNull(),
+  body: text('body').notNull(),
+})
+
+// The pages the scheduled task is to index, and where each stands (src/lib/page-text.ts)
+export const pageTextJobs = sqliteTable(
+  'page_text_jobs',
+  {
+    siteId: text('site_id').notNull(),
+    version: integer('version').notNull(),
+    path: text('path').notNull(),
+    objectKey: text('object_key').notNull(),
+    size: integer('size').notNull(),
+    position: integer('position').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    nextAt: text('next_at').notNull(),
+    claim: text('claim'),
+    state: text('state', { enum: ['pending', 'done', 'skipped'] })
+      .notNull()
+      .default('pending'),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.version, t.path] })],
+)

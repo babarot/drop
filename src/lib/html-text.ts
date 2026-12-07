@@ -7,6 +7,11 @@
 // than Workers Free leaves for a large page. Every scan moves forward, so the time grows with the
 // length of the input, however malformed it is.
 
+// The most HTML turned into text at once, by read_file and by the page text index. Converting
+// costs CPU time, which Workers Free limits per request and per scheduled run, so this is held to
+// what a large page was measured to take
+export const TEXT_INPUT_MAX_BYTES = 100 * 1024
+
 export interface HtmlText {
   text: string
   // How much of the input was inside <script>, for telling a page whose content scripts build

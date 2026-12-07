@@ -145,6 +145,13 @@ export async function commitVersion(
 
   // The new version's number is the maximum after the insert into versions
   const newVersion = sql`(select max(version) from versions where site_id = ${id})`
+  // The number the insert into versions is about to take. sites is updated first in the batch, so
+  // sites.version takes the same expression. With a stale base it is NULL, and the NOT NULL
+  // violation rolls the batch back like the insert's would
+  const nextVersion =
+    next.base === undefined
+      ? sql`(select coalesce(max(${versions.version}), 0) + 1 from ${versions} where ${versions.siteId} = ${id})`
+      : sql`(select case when max(${versions.version}) = ${next.base} then max(${versions.version}) + 1 end from ${versions} where ${versions.siteId} = ${id})`
 
   let updated: SiteRow | undefined
   let version: number | undefined
@@ -157,6 +164,7 @@ export async function commitVersion(
           size,
           updatedAt: now,
           entryPath: next.entryPath,
+          version: nextVersion,
         })
         .where(eq(sites.id, id))
         .returning(),
@@ -164,10 +172,7 @@ export async function commitVersion(
         .insert(versions)
         .values({
           siteId: id,
-          version:
-            next.base === undefined
-              ? sql`(select coalesce(max(${versions.version}), 0) + 1 from ${versions} where ${versions.siteId} = ${id})`
-              : sql`(select case when max(${versions.version}) = ${next.base} then max(${versions.version}) + 1 end from ${versions} where ${versions.siteId} = ${id})`,
+          version: nextVersion,
           title: next.title,
           size,
           createdAt: now,
@@ -260,6 +265,8 @@ export async function createSite(
     updatedAt: now,
     folderId: init.folderId,
     entryPath: next.entryPath,
+    version: 1,
+    textQueued: null,
   }
   try {
     await backend.db.atomic([

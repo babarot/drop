@@ -23,6 +23,10 @@ fallthrough = true
 [dev]
 port = 8788
 
+# The page text index is built a page at a time, every minute (src/lib/page-text.ts, ADR-026)
+[triggers]
+crons = ["* * * * *"]
+
 [observability]
 enabled = true
 head_sampling_rate = 1

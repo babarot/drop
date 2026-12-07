@@ -4,9 +4,19 @@ import { and, count, desc, eq, isNull, like, max, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { SitePatch, SitesMove } from '../../../shared/api'
 import { type DropEnv, readBlob } from '../../backend/types'
-import { folders, type SiteRow, sites, versionFiles, versions } from '../../db/schema'
+import {
+  folders,
+  pageText,
+  pageTextJobs,
+  type SiteRow,
+  sites,
+  versionFiles,
+  versions,
+} from '../../db/schema'
 import { ENTRY_PATH } from '../../lib/delivery'
 import { findFile } from '../../lib/files'
+import { pageTextBehind } from '../../lib/page-text'
+import { bodyMatches, contains, findMatches, searchTerms } from '../../lib/search'
 import { createSite, deleteSiteObjects, SourceNameTakenError } from '../../lib/versions'
 import { hasScope, need } from '../../middleware/scope'
 import { currentMeta, parseHtmlUpload, putEntry, readBody, resolveFolder, toMeta } from './helpers'
@@ -65,7 +75,17 @@ siteRoutes.get('/sites', need('read'), async (c) => {
       sql`${sites.sourceName} IN (SELECT value FROM json_each(${JSON.stringify(sourceNames)}))`,
     )
   } else {
-    if (q !== '') conds.push(or(like(sites.title, `%${q}%`), like(sites.sourceName, `%${q}%`)))
+    if (q !== '') {
+      // The title or Source name contains q, or one of the current version's pages contains every
+      // word of it (ADR-026)
+      conds.push(
+        or(
+          contains(sites.title, q),
+          contains(sites.sourceName, q),
+          sql`(${sites.id}, ${sites.version}) IN (select ${pageText.siteId}, ${pageText.version} from ${pageText} where ${bodyMatches(searchTerms(q))})`,
+        ),
+      )
+    }
     if (folder === 'unfiled') conds.push(isNull(sites.folderId))
     else if (folder !== '') conds.push(eq(sites.folderId, folder))
     if (published === 'true') conds.push(eq(sites.published, 1))
@@ -87,13 +107,16 @@ siteRoutes.get('/sites', need('read'), async (c) => {
     .from(versions)
     .groupBy(versions.siteId)
   const countMap = new Map(counts.map((r) => [r.siteId, r]))
+  const matches = q === '' || sourceNames !== undefined ? new Map() : await findMatches(db, q, rows)
 
   return c.json({
     sites: rows.map((row) => {
       const v = countMap.get(row.id)
-      return toMeta(row, (v?.value ?? 0) > 1, v?.latest ?? 0)
+      const match = matches.get(row.id)
+      return { ...toMeta(row, (v?.value ?? 0) > 1, v?.latest ?? 0), ...(match ? { match } : {}) }
     }),
     total: totalRow?.value ?? 0,
+    indexing: await pageTextBehind(c.var.backend),
   })
 })
 
@@ -197,6 +220,9 @@ siteRoutes.delete('/sites/:id', need('delete'), async (c) => {
     db.delete(sites).where(eq(sites.id, id)).returning(),
     db.delete(versions).where(eq(versions.siteId, id)),
     db.delete(versionFiles).where(eq(versionFiles.siteId, id)),
+    // The page text index has no foreign keys (page_text is a virtual table)
+    db.delete(pageText).where(eq(pageText.siteId, id)),
+    db.delete(pageTextJobs).where(eq(pageTextJobs.siteId, id)),
   ])
   const [row] = results[0] as SiteRow[]
   if (!row) return c.json({ error: 'not found' }, 404)

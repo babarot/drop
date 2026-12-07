@@ -45,7 +45,20 @@ export const SiteMeta = z.object({
 })
 export type SiteMeta = z.infer<typeof SiteMeta>
 
-export const SiteListResponse = z.object({ sites: z.array(SiteMeta), total: z.number() })
+// Where a Site found by search matched in its pages' text (GET /api/sites?q=). Absent when the
+// title or Source name matched
+export const SiteMatch = z.object({ path: z.string(), snippet: z.string() })
+export type SiteMatch = z.infer<typeof SiteMatch>
+
+// indexing: how many Sites the page text index has not caught up with yet (ADR-026); those match a
+// search by title and Source name only
+export const ListedSite = SiteMeta.extend({ match: SiteMatch.optional() })
+export type ListedSite = z.infer<typeof ListedSite>
+export const SiteListResponse = z.object({
+  sites: z.array(ListedSite),
+  total: z.number(),
+  indexing: z.number(),
+})
 export type SiteListResponse = z.infer<typeof SiteListResponse>
 
 export const FolderMeta = z.object({

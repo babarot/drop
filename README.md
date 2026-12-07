@@ -82,7 +82,7 @@ a URL that works once, and the client sends a gzipped tar (or one HTML file) to
 it with curl, or fetches one from it.
 
 Beside its tools, the server serves skills (ADR-024): how to write a page for
-drop, read one, change a site, tidy up and share, for clients that read skills
+drop, read one, find one, change a site, tidy up and share, for clients that read skills
 (Claude Code shows them as `/drop:write-page` and so on). The tools work the
 same without them.
 
@@ -90,7 +90,9 @@ Paste a page's URL and the client can read it, private or public: every tool
 that takes a site also takes its drop URL, which the server reads without
 opening it (ADR-025). `read_file` returns a page as it is, or with
 `as: "text"` as Markdown-like text, which costs far fewer tokens for a
-document.
+document. `search_sites` (and the admin app's search box) finds sites by the
+text of their pages too, Japanese included; a page saved in the last minute
+or two may not be found yet (ADR-026).
 
 ### Setting it up
 

@@ -130,7 +130,11 @@ export function createClient(opts: ClientOptions = {}) {
       const offsets = []
       for (let o = PAGE_SIZE; o < first.total; o += PAGE_SIZE) offsets.push(o)
       const rest = await Promise.all(offsets.map(page))
-      return { sites: [first, ...rest].flatMap((r) => r.sites), total: first.total }
+      return {
+        sites: [first, ...rest].flatMap((r) => r.sites),
+        total: first.total,
+        indexing: first.indexing,
+      }
     },
 
     // The Sites with exactly this Source name, across Folders (at most one, since Source names are

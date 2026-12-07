@@ -19,7 +19,7 @@ import {
 } from '../../shared/api'
 import { ApiError, type Client, StaleBaseError } from '../../shared/client'
 import { sendPatch } from '../../shared/upload'
-import { htmlToText } from '../lib/html-text'
+import { htmlToText, TEXT_INPUT_MAX_BYTES } from '../lib/html-text'
 import { parseSiteUrl, type SiteUrl } from '../lib/site-url'
 import { skillCatalog } from './skills'
 import { issueTicket, TICKET_LIFETIME_MS } from './tickets'
@@ -35,9 +35,6 @@ export function mcpPrincipalScopes(granted: string[]): Scope[] {
 
 // The most bytes read_file returns, so a file fits in a tool result; larger ones are downloaded
 export const READ_FILE_MAX_BYTES = 100 * 1024
-// The most HTML read_file turns into text. Converting costs CPU time in the same request as the
-// OAuth check and the API calls, so this is held to what a large page was measured to take
-export const TEXT_INPUT_MAX_BYTES = 100 * 1024
 // A page whose text is shorter than this, and that dropped more script than this, is likely built
 // by its scripts, and the result says so
 const SCRIPT_PAGE_TEXT_CHARS = 200
@@ -287,9 +284,14 @@ export function createServer(ctx: McpContext): McpServer {
     {
       title: 'Search Sites',
       annotations: reads,
-      description: `Sites, newest first (by when they were created), a page at a time: by words in the title or source name, by folder, or by visibility. Each says when it last changed (a new version, or being made public or private). Returns total; pass offset to get the next page (${SEARCH_DEFAULT} by default, at most ${SEARCH_MAX}).`,
+      description: `Sites, newest first (by when they were created), a page at a time: by words in the title, the source name or the text of their pages, by folder, or by visibility. A Site found by its pages' text says where (match: the page and a snippet). Each says when it last changed (a new version, or being made public or private). Returns total; pass offset to get the next page (${SEARCH_DEFAULT} by default, at most ${SEARCH_MAX}). The text of a Site saved in the last minute or two may not be searchable yet; indexing says how many Sites are not.`,
       inputSchema: z.object({
-        query: z.string().optional().describe('Words to match in the title or source name'),
+        query: z
+          .string()
+          .optional()
+          .describe(
+            'Words to match: the title or source name contains them, or a page contains every word',
+          ),
         folder: z.string().optional().describe('A folder name or id, or "unfiled"'),
         published: z
           .boolean()
@@ -310,9 +312,10 @@ export function createServer(ctx: McpContext): McpServer {
           offset: offset ?? 0,
         })
         const names = await folderNames()
-        return ok({
+        const result = {
           total: page.total,
           offset: offset ?? 0,
+          indexing: page.indexing,
           sites: page.sites.map((site) => ({
             id: site.id,
             name: site.sourceName,
@@ -321,8 +324,14 @@ export function createServer(ctx: McpContext): McpServer {
             published: site.published,
             folder: site.folderId ? (names.get(site.folderId) ?? null) : null,
             updated: site.updatedAt,
+            ...(site.match ? { match: site.match } : {}),
           })),
-        })
+        }
+        const behind =
+          query && page.indexing > 0
+            ? `\n${page.indexing} Site(s) are not in the page text index yet (saved in the last minute or two); they match by title and source name only.`
+            : ''
+        return ok(result, JSON.stringify(result, null, 2) + behind)
       }),
   )
 

@@ -3,10 +3,12 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { describe, expect, it } from 'vitest'
 import type { Env } from '../../src/backend/workers'
 import worker from '../../src/index'
+import { runPageText } from '../../src/lib/page-text'
 import { CIMD_COPY_PREFIX, guardKv, type McpEnv, mcpContext } from '../../src/mcp'
 import { handleAuthorize } from '../../src/mcp/authorize'
 import { redirectAllowed } from '../../src/mcp/redirects'
 import { handleMcp, mcpPrincipalScopes } from '../../src/mcp/server'
+import { testBackend } from '../helpers'
 
 // The MCP host: hosts, OAuth and the tools (src/mcp, ADR-022)
 
@@ -372,6 +374,25 @@ describe('tools', () => {
       expect((await tool('create_site', { name, html: 'x' })).isError, name).toBe(true)
       expect((await tool('create_site', { name })).isError, name).toBe(true)
     }
+  })
+
+  it('find Sites by the text of their pages, and say when the index is behind', async () => {
+    await tool('create_site', {
+      name: 'tool-findme',
+      html: '<title>t</title><p>綿密な調査の結果</p>',
+    })
+    const before = await tool('search_sites', { query: '調査の結果' })
+    expect(before.structuredContent?.indexing).toBeGreaterThan(0)
+    expect(before.content[0]?.text).toContain('not in the page text index yet')
+    // Run the scheduled task until it has nothing left to do
+    for (let i = 0; i < 50; i++) {
+      const run = await runPageText(testBackend())
+      if (run.listed + run.indexed + run.skipped + run.failed === 0) break
+    }
+    const found = await tool('search_sites', { query: '調査の結果' })
+    const sites = (found.structuredContent as { sites: Record<string, unknown>[] }).sites
+    expect(sites.map((s) => s.name)).toEqual(['tool-findme'])
+    expect(sites[0]?.match).toMatchObject({ path: 'index.html' })
   })
 
   it('read an HTML page as text, and say when scripts build it', async () => {

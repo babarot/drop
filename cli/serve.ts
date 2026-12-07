@@ -11,9 +11,12 @@ import { app } from '../src/app'
 import { applyMigrations, bunBackend, type Migration } from '../src/backend/bun'
 import { isLocalHost, type ServeAuth, serveAuth } from '../src/backend/serve-auth'
 import type { Backend, DropEnv } from '../src/backend/types'
+import { runPageText } from '../src/lib/page-text'
 
 // drop serve runs from the repository: migrations and the admin SPA build are read from it
 const repo = fileURLToPath(new URL('..', import.meta.url))
+// As often as the Worker's cron (wrangler.toml)
+const PAGE_TEXT_INTERVAL_MS = 60 * 1000
 
 function migrations(): Migration[] {
   const dir = join(repo, 'migrations')
@@ -95,10 +98,29 @@ export function startServer(opts: { dataDir: string; port: number }): LocalServe
   server.route('/', app)
 
   const bun = Bun.serve({ hostname: '127.0.0.1', port: opts.port, fetch: server.fetch })
+  // What the Worker's cron does every minute: build the page text index a little further
+  // (ADR-026). One run at a time
+  let indexing = false
+  const indexPages = async () => {
+    if (indexing) return
+    indexing = true
+    try {
+      await runPageText(backend)
+    } catch (e) {
+      console.error('page text: run failed', e)
+    } finally {
+      indexing = false
+    }
+  }
+  const timer = setInterval(indexPages, PAGE_TEXT_INTERVAL_MS)
+  void indexPages()
   return {
     url: `http://127.0.0.1:${bun.port}`,
     auth,
     backend,
-    stop: () => bun.stop(true),
+    stop: () => {
+      clearInterval(timer)
+      bun.stop(true)
+    },
   }
 }
