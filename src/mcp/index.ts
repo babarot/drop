@@ -156,8 +156,19 @@ export function mcpConfigured(env: Env): env is McpEnv {
   return Boolean(env.MCP_HOST && env.DROP_ORIGIN && env.OAUTH_KV && access)
 }
 
+const isLoopback = (host: string) =>
+  host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')
+
 export async function handleMcpHost(req: Request, env: Env, ctx: WaitUntil): Promise<Response> {
   if (!mcpConfigured(env)) return new Response('MCP is not configured', { status: 503 })
+  // The OAuth metadata names this origin, and the OAuth library refuses an http one except on a
+  // loopback host. A plain-http request (a scanner, a mistyped URL) is sent to https instead of
+  // failing there with a 500
+  const url = new URL(req.url)
+  if (url.protocol === 'http:' && !isLoopback(url.hostname)) {
+    url.protocol = 'https:'
+    return Response.redirect(url.toString(), 308)
+  }
   const guarded: McpEnv = { ...env, OAUTH_KV: guardKv(env.OAUTH_KV) }
   return (
     (await screenTokenRequest(req, env, ctx)) ??

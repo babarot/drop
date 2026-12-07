@@ -153,6 +153,14 @@ describe('connecting an MCP client', () => {
     expect(await sent.json()).toMatchObject({ name: 'flow-site', title: 'Flow', version: 1 })
   })
 
+  it('sends a plain-http request to https instead of failing', async () => {
+    for (const path of ['/', '/mcp']) {
+      const res = await call(`http://mcp.test${path}`, { redirect: 'manual' })
+      expect(res.status, path).toBe(308)
+      expect(res.headers.get('Location')).toBe(`https://mcp.test${path}`)
+    }
+  })
+
   it("refuses a client whose redirect is not on the server's list", async () => {
     const claude = 'https://claude.ai/api/mcp/auth_callback'
     serveClientMetadata([claude])
