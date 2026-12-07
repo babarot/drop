@@ -332,6 +332,60 @@ describe('tools', () => {
     expect((versions.structuredContent as { versions: unknown[] }).versions).toHaveLength(3)
   })
 
+  it('take drop URLs, never Source names that look like them', async () => {
+    const made = await tool('create_site', {
+      name: 'tool-url',
+      html: '<html><head><title>Doc</title><style>p{}</style></head><body><h1>Top</h1><ul><li>a<li>b</ul></body></html>',
+    })
+    const { id, url } = made.structuredContent as { id: string; url: string }
+    expect(url).toBe(`https://drop.test/p/${id}`)
+    await tool('upload_site', { site: url, base: 1, html: '<title>v2</title><p>second</p>' })
+    await tool('upload_site', { site: id, base: 2, html: '<title>v3</title><p>third</p>' })
+
+    // The main page by default, the file of a file URL, the version of a history URL
+    const source = await tool('read_file', { site: `${url}?token=dropped` })
+    expect(source.content[0]?.text).toBe('<title>v3</title><p>third</p>')
+    const history = `${url}/h/any-token/1/index.html`
+    const old = await tool('read_file', { site: history, as: 'text' })
+    expect(old.structuredContent).toMatchObject({ version: 1, as: 'text' })
+    expect(old.content[0]?.text).toBe('Title: Doc\n\n# Top\n\n- a\n- b')
+    const given = await tool('read_file', { site: history, version: 2, as: 'text' })
+    expect(given.content[0]?.text).toBe('Title: v2\n\nsecond')
+    expect((await tool('read_file', { site: `${url}/f/missing.html` })).isError).toBe(true)
+
+    // download_site and restore_version take the history URL's version too
+    const down = await tool('download_site', { site: history })
+    expect(down.structuredContent).toMatchObject({ version: 1, current: false })
+    expect(down.content[0]?.text).not.toContain('as base')
+    const restored = await tool('restore_version', { site: `${url}/h/t/2/` })
+    expect(restored.structuredContent).toMatchObject({ version: 4, title: 'v2' })
+
+    const moved = await tool('move_sites', { sites: [url], folder: 'unfiled' })
+    expect(moved.structuredContent).toMatchObject({ moved: [id], missing: [] })
+
+    for (const ref of [`https://other.test/p/${id}`, 'https://drop.test/sites', `${url}/x`]) {
+      const res = await tool('get_site', { site: ref })
+      expect(res.isError, ref).toBe(true)
+    }
+    // A name that looks like another Site's URL cannot exist, so a URL never means two Sites
+    for (const name of [url, ` HTTP://drop.test/p/${id}`]) {
+      expect((await tool('create_site', { name, html: 'x' })).isError, name).toBe(true)
+      expect((await tool('create_site', { name })).isError, name).toBe(true)
+    }
+  })
+
+  it('read an HTML page as text, and say when scripts build it', async () => {
+    const script = `<script>${'document.body.append(1);'.repeat(200)}</script>`
+    await tool('create_site', { name: 'tool-mock', html: `<div id="app"></div>${script}` })
+    const mock = await tool('read_file', { site: 'tool-mock', as: 'text' })
+    expect(mock.structuredContent?.note).toMatch(/of script dropped/)
+    const css = `<style>${'p{color:red}'.repeat(1000)}</style><p>short report</p>`
+    await tool('create_site', { name: 'tool-report', html: css })
+    const report = await tool('read_file', { site: 'tool-report', as: 'text' })
+    expect(report.structuredContent?.note).toBeUndefined()
+    expect(report.content[0]?.text).toBe('short report')
+  })
+
   it('publish, share and delete Sites', async () => {
     await tool('create_site', { name: 'tool-public', html: '<title>p</title>' })
     const link = await tool('share_link', { site: 'tool-public' })

@@ -17,6 +17,14 @@ const versionNumber = (error: string) =>
 // A required name: trimmed, and not empty after trimming
 const name = (error: string) => z.string({ error }).trim().min(1, error)
 
+// Whether a reference to a Site is a URL. Such a reference is always read as a drop URL, never
+// looked up as a Source name, so a Source name may not look like one (ADR-025): otherwise a name
+// equal to another Site's URL would make a tool act on the wrong Site
+export const isUrlLike = (ref: string): boolean => /^https?:\/\//i.test(ref.trim())
+export const SOURCE_NAME_URL_ERROR = 'a source name cannot start with http:// or https://'
+const sourceName = (error: string) =>
+  name(error).refine((v) => !isUrlLike(v), { error: SOURCE_NAME_URL_ERROR })
+
 // ---- Responses
 
 export const SiteMeta = z.object({
@@ -162,7 +170,7 @@ export const TreePut = z
     files: z.array(TreeFile, { error: 'files must be an array' }),
     create: z
       .object({
-        sourceName: name('is required'),
+        sourceName: sourceName('is required'),
         folderId: z.string().nullable().optional(),
       })
       .optional(),

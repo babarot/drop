@@ -43,6 +43,7 @@ export function mcpContext(req: Request, env: McpEnv, ctx: WaitUntil, scopes: Sc
     scopes,
     origin: new URL(req.url).origin,
     siteUrl: (id) => `${env.DROP_ORIGIN}/p/${id}`,
+    dropOrigin: env.DROP_ORIGIN,
   }
 }
 

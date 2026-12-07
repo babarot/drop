@@ -3,7 +3,7 @@
 import { count, eq, max } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { FolderMeta, SiteMeta, VersionFileMeta } from '../../../shared/api'
-import { issueMessage } from '../../../shared/api'
+import { issueMessage, isUrlLike, SOURCE_NAME_URL_ERROR } from '../../../shared/api'
 import { MAX_PAGE_SIZE } from '../../../shared/files'
 import type { Backend, DropContext } from '../../backend/types'
 import { type FolderRow, folders, type SiteRow, versions } from '../../db/schema'
@@ -136,6 +136,7 @@ export async function parseHtmlUpload(c: DropContext): Promise<HtmlUpload> {
     typeof given === 'string' && given.trim() !== ''
       ? given.trim()
       : file.name.replace(/\.html?$/i, '') || 'untitled'
+  if (isUrlLike(sourceName)) return { error: SOURCE_NAME_URL_ERROR, status: 400 }
   const title = (await extractHtmlTitle(file)) ?? sourceName
 
   return { file, sourceName, title, form }

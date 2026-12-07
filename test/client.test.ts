@@ -35,6 +35,21 @@ describe('shared API client', () => {
     expect(await client.readFileText(site.id, 2, 'b.txt')).toBe('b')
   })
 
+  it('refuses a Source name that looks like a URL, on every way of creating a Site', async () => {
+    const name = `https://drop.test/p/${crypto.randomUUID()}`
+    const tree = sendTree(client, { create: { sourceName: name } }, 'index.html', [
+      { path: 'index.html', file: blob('x') },
+    ])
+    await expect(tree).rejects.toThrow(/cannot start with http/)
+    await expect(
+      client.createSite(new File(['x'], 'index.html'), { sourceName: ` HTTP://x` }),
+    ).rejects.toThrow(/cannot start with http/)
+    const plain = await client.createSite(new File(['x'], 'index.html'), {
+      sourceName: `client-${crypto.randomUUID()}`,
+    })
+    expect(plain.version).toBe(1)
+  })
+
   it('throws StaleBaseError for a change on an old Version, and ApiError for a taken name', async () => {
     const name = `client-${crypto.randomUUID()}`
     const site = await sendTree(client, { create: { sourceName: name } }, 'index.html', [

@@ -9,12 +9,14 @@
 import { memorySkillFiles, SkillCatalog } from '@modelcontextprotocol/server/ext/skills'
 import themingGuide from '../../docs/theming.md'
 import changeSite from './skills/change-site/SKILL.md'
+import readPage from './skills/read-page/SKILL.md'
 import share from './skills/share/SKILL.md'
 import tidyUp from './skills/tidy-up/SKILL.md'
 import writePage from './skills/write-page/SKILL.md'
 
 export const SKILL_FILES: Readonly<Record<string, string>> = {
   'change-site/SKILL.md': changeSite,
+  'read-page/SKILL.md': readPage,
   'share/SKILL.md': share,
   'tidy-up/SKILL.md': tidyUp,
   'write-page/SKILL.md': writePage,
