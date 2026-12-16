@@ -162,6 +162,7 @@ export function createServer(ctx: McpContext): McpServer {
       `  tar -C <dir> -czf - . | curl -fsS --data-binary @- '${url}'`,
       'One HTML file:',
       `  curl -fsS --data-binary @<file.html> '${url}'`,
+      'The file is the body itself; a multipart form (curl -F) is refused.',
       'The JSON response has the Site with its url and version. If it fails, call this tool again for a new URL.',
     ].join('\n')
 
@@ -195,7 +196,7 @@ export function createServer(ctx: McpContext): McpServer {
       title: 'Create a Site',
       annotations: writes,
       description:
-        'Create a new Site. Pass html for a one-page Site written here; without html, this returns a one-time URL to send a local HTML file or directory to. Follow the conventions in drop://llms.txt. The Site is private.',
+        'Create a new Site. Pass html for a one-page Site written here; without html, this returns a one-time URL to send a local HTML file or directory to, as the body of one POST (curl --data-binary; a multipart form, curl -F, is refused). Follow the conventions in drop://llms.txt. The Site is private.',
       inputSchema: z.object({
         name: z.string().min(1).describe("The Site's source name, unique across Sites"),
         html: z.string().optional().describe('The HTML of a one-page Site'),
@@ -230,7 +231,7 @@ export function createServer(ctx: McpContext): McpServer {
       title: 'Send a new version of a Site',
       annotations: writes,
       description:
-        "Make a new version of an existing Site, on top of base: the version you started from (from get_site or download_site). Pass html to replace the Site's main page and keep its other files; without html, this returns a one-time URL to send a local HTML file (the main page) or a directory (all of the Site's files) to.",
+        "Make a new version of an existing Site, on top of base: the version you started from (from get_site or download_site). Pass html to replace the Site's main page and keep its other files; without html, this returns a one-time URL to send a local HTML file (the main page) or a directory (all of the Site's files) to, as the body of one POST (curl --data-binary; a multipart form, curl -F, is refused).",
       inputSchema: z.object({
         site: z.string().describe("The Site's id, source name or drop URL"),
         base: z.number().int().min(1).describe('The version this change was made on'),

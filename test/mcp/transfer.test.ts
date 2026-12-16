@@ -150,6 +150,20 @@ describe('sending files', () => {
     expect((await send(token, 'x')).status).toBe(201)
   })
 
+  it('refuses a multipart form without using the URL', async () => {
+    const token = await createTicket('t-multipart')
+    const form = await send(token, '--x\r\n\r\n<title>x</title>\r\n--x--\r\n', {
+      'Content-Type': 'multipart/form-data; boundary=x',
+    })
+    expect(form.status).toBe(415)
+    expect(((await form.json()) as { error: string }).error).toMatch(/--data-binary/)
+    // curl --data-binary sends this type, and the body is taken as it is
+    const res = await send(token, '<title>x</title>', {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    })
+    expect(res.status).toBe(201)
+  })
+
   it('stops an archive that unpacks past the limits', async () => {
     const zeros = new Uint8Array(TRANSFER_LIMITS.totalBytes + 1)
     const body = await tarGz({ 'index.html': '<title>x</title>', 'big.bin': zeros })
