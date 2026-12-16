@@ -63,7 +63,8 @@ Whether the client asks you before calling a tool is the client's setting, not d
 
 Apart from one HTML page or one text file, files do not pass through MCP: a tool returns a URL
 that works once, and the client sends a gzipped tar (or one HTML file) to it with curl, or fetches
-one from it.
+one from it. The file is the body of the request (`curl --data-binary`); a multipart form (`curl -F`)
+is refused, since it would otherwise be stored as the page.
 
 A change names the version it started from (`base`). If a newer version was saved in the meantime,
 the change is refused, and the client reads the site again instead of overwriting the other

@@ -68,6 +68,17 @@ export async function handleTransfer(
         413,
       )
     }
+    // The body is the file itself. A multipart form (curl -F) would otherwise be stored as the page,
+    // its boundary and part headers included, and look like a success
+    if (/^multipart\//i.test(req.headers.get('Content-Type') ?? '')) {
+      return json(
+        {
+          error:
+            'send the file itself as the body (curl --data-binary @<file>), not a multipart form (curl -F); this URL is still unused',
+        },
+        415,
+      )
+    }
   }
 
   const ticket = await redeemTicket(ctx.backend, token)
